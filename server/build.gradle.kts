@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "com.jyodroid.kunasismoayuda"
-version = "1.6.0"
+version = "1.7.0"
 
 application {
     mainClass.set("com.jyodroid.kunasismoayuda.server.ApplicationKt")

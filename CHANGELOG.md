@@ -4,6 +4,25 @@ All notable changes to Kuna Ayuda. Format based on [Keep a Changelog](https://ke
 this project uses [Semantic Versioning](https://semver.org/). The version lives in
 `gradle/libs.versions.toml` (`desktopPackageVersion`) and is enforced against the git tag by CI.
 
+## [1.7.0] — 2026-12-14
+
+### Changed
+- **Colombia is the focus country.** Indonesia, Spain, Italy and Peru are now marked **"En prueba" /
+  "Trial"** in the country picker and switcher, with a short explanation above the picker. Colombia
+  comes first in the picker, then the country your device suggests.
+- **Community notices.** Red de ayuda, Búsqueda y reencuentro and "A salvo" say the posts come from the
+  community and aren't verified, so confirm before donating money or sharing your data. In a trial
+  country they add that there are no local moderators yet, so removing false or abusive content may take
+  longer. The paste-and-classify preview says approval may take longer there.
+- **AI classification** moved to a newer, faster model, with a clearer message when it takes too long.
+- **Empty and error screens** in the app now scroll and keep "Reintentar" reachable at large font sizes;
+  pull-to-refresh works there too.
+- **Web app:** the menu wraps on narrow screens, and the header stops following you at high zoom.
+
+### Fixed
+- **Wildfires:** the satellite feed went empty after one NASA sensor stopped publishing; it now merges
+  the two active ones, and a feed outage is retried within seconds instead of a minute.
+
 ## [1.5.2] — 2026-09-02
 
 ### Changed
