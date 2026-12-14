@@ -71,6 +71,35 @@ jobs:
           ./gradlew --no-daemon --stacktrace
           :core:domain:jvmTest :core:data:jvmTest :core:beacon:jvmTest :server:test
 
+  # Same gate as ci.yml's web-test: the server jar bundles the webapp + console, and their Gradle bundle
+  # tasks only `vite build` (no type-check, no vitest).
+  web-test:
+    name: Web app + console type-check and tests
+    needs: check
+    if: needs.check.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # overrides the workflow's write: npm ci runs third-party install scripts
+    strategy:
+      matrix:
+        project: [webapp, console]
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ${{ matrix.project }}/package-lock.json
+      - run: |
+          npm ci
+          npx tsc --noEmit -p .
+          npm test
+
   # Native desktop installer, one per OS. fail-fast:false so a flaky Windows/msi build can't sink the
   # macOS + Linux + server release — whatever built gets attached.
   desktop:
@@ -138,7 +167,7 @@ jobs:
   # Server fat jar (landing bundled) — same artifact the deploy path ships.
   server:
     name: Server fat jar
-    needs: [check, test]
+    needs: [check, test, web-test]
     if: needs.check.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     steps:

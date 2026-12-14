@@ -2,6 +2,8 @@ package com.jyodroid.kunasismoayuda.server.ai
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -11,7 +13,9 @@ import com.jyodroid.kunasismoayuda.server.domain.models.CollectionPoint
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import java.io.IOException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -41,8 +45,27 @@ data class ClassifiedPost(
 /** A base64-encoded image + its MIME type, for the vision (screenshot) classify path. */
 data class ImageInput(val base64: String, val mediaType: String)
 
-class AnthropicMissingKeyException : RuntimeException("ANTHROPIC_API_KEY is not configured")
-class AnthropicRefusalException : RuntimeException("The model declined to classify this text")
+class AnthropicMissingKeyException : RuntimeException("ANTHROPIC_KUNA_API_KEY is not configured")
+
+/**
+ * A failure that happened AFTER Anthropic accepted (and therefore billed) the call — or, for a timeout,
+ * one it most likely billed. The spend cap records these too, otherwise a post crafted to be refused or
+ * truncated could be replayed forever without ever moving `ANTHROPIC_MONTHLY_LIMIT`.
+ */
+sealed interface BilledAnthropicFailure
+
+class AnthropicRefusalException : RuntimeException("The model declined to classify this text"), BilledAnthropicFailure
+
+/** The answer hit `max_tokens` — retrying the same text truncates again, so it's a 422, not a 5xx. */
+class AnthropicTruncatedException : RuntimeException("Anthropic response truncated at max_tokens"), BilledAnthropicFailure
+
+/** A 2xx whose body had no usable JSON (no text block / doesn't match the schema). */
+class AnthropicMalformedResponseException(message: String) : RuntimeException(message), BilledAnthropicFailure
+
+/** No answer within [AnthropicClient.REQUEST_TIMEOUT_MILLIS]; counted as billed to stay on the safe side. */
+class AnthropicTimeoutException : RuntimeException("Anthropic call timed out"), BilledAnthropicFailure
+
+/** Non-2xx from Anthropic or a transport failure — not billed. */
 class AnthropicCallException(message: String) : RuntimeException(message)
 
 /** The Anthropic account has no available credits (400 billing error) — not a bug, an operational gap. */
@@ -52,12 +75,15 @@ class AnthropicBillingException : RuntimeException("Anthropic account has no ava
  * Minimal Anthropic Messages API client using the project's Ktor HTTP client (the server already
  * standardizes on Ktor + kotlinx.serialization for outbound calls, so we don't pull in a second
  * HTTP/JSON stack). Uses **structured outputs** (`output_config.format` json_schema) so the model
- * returns a JSON object matching [ClassifiedPost] exactly. Model: claude-opus-4-8.
+ * returns a JSON object matching [ClassifiedPost] exactly. Default model: claude-haiku-5-5 (cheapest
+ * current model with structured outputs + vision; override with `ANTHROPIC_MODEL`).
  */
 class AnthropicClient(
     private val http: HttpClient,
     private val apiKey: String?,
-    private val model: String = "claude-opus-4-8",
+    private val model: String = DEFAULT_MODEL,
+    /** This call's own request budget (overrides the shared client's 10 s); a parameter for tests. */
+    private val requestTimeoutMillis: Long = REQUEST_TIMEOUT_MILLIS,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -76,11 +102,21 @@ class AnthropicClient(
         if (apiKey.isNullOrBlank()) throw AnthropicMissingKeyException()
 
         val requestBody = buildRequest(promptText, image, kinds, types)
-        val response: HttpResponse = http.post(MESSAGES_URL) {
-            header("x-api-key", apiKey)
-            header("anthropic-version", ANTHROPIC_VERSION)
-            contentType(ContentType.Application.Json)
-            setBody(requestBody)
+        val response: HttpResponse = try {
+            http.post(MESSAGES_URL) {
+                // The shared client's 10 s cap suits upstream feeds, not a model that thinks before
+                // answering (long posts and screenshots) — give this call its own, longer budget.
+                timeout { requestTimeoutMillis = this@AnthropicClient.requestTimeoutMillis }
+                header("x-api-key", apiKey)
+                header("anthropic-version", ANTHROPIC_VERSION)
+                contentType(ContentType.Application.Json)
+                setBody(requestBody)
+            }
+        } catch (e: HttpRequestTimeoutException) {
+            throw AnthropicTimeoutException()
+        } catch (e: IOException) {
+            // Class name only: never echo transport internals to callers.
+            throw AnthropicCallException("Anthropic API unreachable (${e::class.simpleName})")
         }
         if (!response.status.isSuccess()) {
             val body = response.bodyAsText()
@@ -91,24 +127,53 @@ class AnthropicClient(
             if (response.status.value == 400 && ("credit balance" in lower || "plans & billing" in lower)) {
                 throw AnthropicBillingException()
             }
-            throw AnthropicCallException("Anthropic API ${response.status}: ${body.take(300)}")
+            // Status + Anthropic's error TYPE only (e.g. "529 overloaded_error"): the raw body can carry
+            // request ids / config details, and this message reaches logs.
+            val errorType = runCatching {
+                json.parseToJsonElement(body).jsonObject["error"]?.jsonObject?.get("type")?.jsonPrimitive?.content
+            }.getOrNull()
+            throw AnthropicCallException("Anthropic API ${response.status.value}${errorType?.let { " $it" } ?: ""}")
         }
 
-        val payload = response.body<JsonObject>()
-        if (payload["stop_reason"]?.jsonPrimitive?.content == "refusal") throw AnthropicRefusalException()
+        // From here on the call was billed: every failure is a BilledAnthropicFailure.
+        val payload = try {
+            response.body<JsonObject>()
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            throw AnthropicMalformedResponseException("Unreadable Anthropic response body")
+        }
+        // Any unexpected shape (a non-primitive stop_reason, content not an array…) is still a billed,
+        // malformed answer — never an unmapped 500.
+        val (stopReason, jsonText) = try {
+            val stop = payload["stop_reason"]?.jsonPrimitive?.content
+            val text = payload["content"]?.jsonArray
+                ?.firstOrNull { it.jsonObject["type"]?.jsonPrimitive?.content == "text" }
+                ?.jsonObject?.get("text")?.jsonPrimitive?.content
+            stop to text
+        } catch (e: IllegalArgumentException) {
+            throw AnthropicMalformedResponseException("Unexpected Anthropic response shape")
+        }
+        if (stopReason == "refusal") throw AnthropicRefusalException()
+        if (stopReason == "max_tokens") throw AnthropicTruncatedException()
+        if (jsonText == null) throw AnthropicMalformedResponseException("No text block in Anthropic response")
 
-        val jsonText = payload["content"]?.jsonArray
-            ?.firstOrNull { it.jsonObject["type"]?.jsonPrimitive?.content == "text" }
-            ?.jsonObject?.get("text")?.jsonPrimitive?.content
-            ?: throw AnthropicCallException("No text block in Anthropic response")
-
-        return json.decodeFromString<ClassifiedPost>(jsonText)
+        return try {
+            json.decodeFromString<ClassifiedPost>(jsonText)
+        } catch (e: SerializationException) {
+            throw AnthropicMalformedResponseException("Anthropic JSON didn't match the schema")
+        } catch (e: IllegalArgumentException) {
+            throw AnthropicMalformedResponseException("Anthropic JSON didn't match the schema")
+        }
     }
 
     private fun buildRequest(promptText: String, image: ImageInput?, kinds: Set<String>, types: Set<String>): JsonObject = buildJsonObject {
         put("model", model)
-        put("max_tokens", 900) // room to keep lists (orgs, places, phones) instead of over-summarizing
+        // Haiku 5.5 thinks adaptively by default; the cap must cover that plus the JSON, which keeps
+        // lists (orgs, places, phones) instead of over-summarizing.
+        put("max_tokens", 4000)
         putJsonObject("output_config") {
+            // Simple extraction: low effort keeps thinking (and spend) minimal.
+            put("effort", "low")
             putJsonObject("format") {
                 put("type", "json_schema")
                 put("schema", schema(kinds, types))
@@ -205,9 +270,13 @@ class AnthropicClient(
         Do not invent details. Only extract what is actually visible in the image.
     """.trimIndent()
 
-    private companion object {
+    companion object {
         const val MESSAGES_URL = "https://api.anthropic.com/v1/messages"
         const val ANTHROPIC_VERSION = "2023-06-01"
+        const val DEFAULT_MODEL = "claude-haiku-5-5"
+        // Under Heroku's 30 s router timeout (H12), so a slow answer reaches the caller as OUR JSON 503
+        // rather than the router's HTML page. The shared client's 10 s is too short for a thinking model.
+        const val REQUEST_TIMEOUT_MILLIS = 25_000L
         val RISK_FLAGS = listOf("ASKS_FOR_MONEY", "UNVERIFIED_CLAIM", "NO_SOURCE")
 
         /** Shared extraction rules for both the text and the image (vision) prompts. */

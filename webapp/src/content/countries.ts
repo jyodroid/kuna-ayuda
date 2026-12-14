@@ -12,14 +12,17 @@ export interface Country {
   centerLat: number;
   centerLon: number;
   zoom: number;
+  /** Trial country (no local moderators yet): labelled "En prueba"/"Trial", plus a line in
+   *  components/CommunityNotice. Mirrors core/domain Country.beta; Colombia is the focus country. */
+  beta: boolean;
 }
 
 export const COUNTRIES: Country[] = [
-  { code: "CO", nameEs: "Colombia", nameEn: "Colombia", flag: "🇨🇴", centerLat: 4.6, centerLon: -74.1, zoom: 5 },
-  { code: "ID", nameEs: "Indonesia", nameEn: "Indonesia", flag: "🇮🇩", centerLat: -2.5, centerLon: 118.0, zoom: 4 },
-  { code: "ES", nameEs: "España", nameEn: "Spain", flag: "🇪🇸", centerLat: 40.0, centerLon: -3.7, zoom: 5 },
-  { code: "IT", nameEs: "Italia", nameEn: "Italy", flag: "🇮🇹", centerLat: 42.5, centerLon: 12.5, zoom: 5 },
-  { code: "PE", nameEs: "Perú", nameEn: "Peru", flag: "🇵🇪", centerLat: -9.2, centerLon: -75.0, zoom: 5 },
+  { code: "CO", nameEs: "Colombia", nameEn: "Colombia", flag: "🇨🇴", centerLat: 4.6, centerLon: -74.1, zoom: 5, beta: false },
+  { code: "ID", nameEs: "Indonesia", nameEn: "Indonesia", flag: "🇮🇩", centerLat: -2.5, centerLon: 118.0, zoom: 4, beta: true },
+  { code: "ES", nameEs: "España", nameEn: "Spain", flag: "🇪🇸", centerLat: 40.0, centerLon: -3.7, zoom: 5, beta: true },
+  { code: "IT", nameEs: "Italia", nameEn: "Italy", flag: "🇮🇹", centerLat: 42.5, centerLon: 12.5, zoom: 5, beta: true },
+  { code: "PE", nameEs: "Perú", nameEn: "Peru", flag: "🇵🇪", centerLat: -9.2, centerLon: -75.0, zoom: 5, beta: true },
 ];
 
 export const DEFAULT_COUNTRY: CountryCode = "CO";

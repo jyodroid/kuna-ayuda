@@ -2,9 +2,13 @@ package com.jyodroid.kunasismoayuda.server.upstream
 
 import com.jyodroid.kunasismoayuda.server.routes.dto.FireResponse
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.isSuccess
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 import org.slf4j.LoggerFactory
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -24,14 +28,24 @@ class GdacsFireSource(
 
     override val name: String = "GDACS"
     private val logger = LoggerFactory.getLogger(GdacsFireSource::class.java)
+    private val gdacsJson = Json { ignoreUnknownKeys = true; isLenient = true } // as the shared client
 
     override suspend fun recentFires(bbox: BBox): List<FireResponse> {
         val url = "https://www.gdacs.org/gdacsapi/api/events/geteventlist/EVENTS4APP"
-        val fc = runCatching { client.get(url).body<GdacsWfCollection>() }
-            .getOrElse {
-                logger.warn("GDACS wildfire request failed", it)
-                return emptyList()
-            }
+        // Failures THROW (cancellation included): FireService needs to tell "GDACS is down" from "no
+        // fires", so it caches a failure only briefly instead of blanking the feed for a full TTL.
+        val response = client.get(url)
+        if (!response.status.isSuccess()) throw FireSourceUnavailableException("GDACS HTTP ${response.status.value}")
+        // 204 / an empty body is GDACS saying "no events" (its SEARCH endpoint does exactly that) — a real
+        // answer, cached for the normal TTL, not an outage.
+        if (response.status == HttpStatusCode.NoContent) return emptyList()
+        val text = response.bodyAsText()
+        if (text.isBlank()) return emptyList()
+        val fc = try {
+            gdacsJson.decodeFromString<GdacsWfCollection>(text)
+        } catch (e: SerializationException) {
+            throw FireSourceUnavailableException("GDACS unreadable body (${e::class.simpleName})")
+        }
         return fc.features.mapNotNull { it.toFireOrNull(bbox) }
     }
 

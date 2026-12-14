@@ -2,6 +2,9 @@ package com.jyodroid.kunasismoayuda.server.routes
 
 import com.jyodroid.kunasismoayuda.server.ai.AnthropicBillingException
 import com.jyodroid.kunasismoayuda.server.ai.AnthropicCallException
+import com.jyodroid.kunasismoayuda.server.ai.AnthropicMalformedResponseException
+import com.jyodroid.kunasismoayuda.server.ai.AnthropicTimeoutException
+import com.jyodroid.kunasismoayuda.server.ai.AnthropicTruncatedException
 import com.jyodroid.kunasismoayuda.server.ai.AnthropicMissingKeyException
 import com.jyodroid.kunasismoayuda.server.ai.AnthropicRefusalException
 import com.jyodroid.kunasismoayuda.server.config.BoardRateLimit
@@ -83,7 +86,7 @@ fun Route.resourceBoardRoutes(service: ResourceBoardService, audit: AuditService
             if (!service.classifyEnabled) {
                 throw appError(
                     ErrorCode.UPSTREAM_UNAVAILABLE,
-                    "AI classification is not configured (set ANTHROPIC_API_KEY)",
+                    "AI classification is not configured (set ANTHROPIC_KUNA_API_KEY)",
                     HttpStatusCode.ServiceUnavailable,
                 )
             }
@@ -176,7 +179,7 @@ private fun validateClassifyText(text: String, classifyEnabled: Boolean) {
     if (!classifyEnabled) {
         throw appError(
             ErrorCode.UPSTREAM_UNAVAILABLE,
-            "AI classification is not configured (set ANTHROPIC_API_KEY)",
+            "AI classification is not configured (set ANTHROPIC_KUNA_API_KEY)",
             HttpStatusCode.ServiceUnavailable,
         )
     }
@@ -206,6 +209,8 @@ private suspend fun RoutingContext.readImagePart(): Pair<ByteArray, String> {
 
 private const val MAX_IMAGE_BYTES = 3 * 1024 * 1024 // 3 MB
 private val ALLOWED_IMAGE_TYPES = setOf("image/jpeg", "image/png", "image/webp")
+
+private val classifyLog = org.slf4j.LoggerFactory.getLogger("com.jyodroid.kunasismoayuda.server.routes.Classify")
 
 /** Runs a classify call and maps the service/AI failures to clean HTTP errors (shared by all steps). */
 private suspend fun <T> classifyGuarded(block: suspend () -> T): T = try {
@@ -241,8 +246,30 @@ private suspend fun <T> classifyGuarded(block: suspend () -> T): T = try {
     )
 } catch (e: AnthropicRefusalException) {
     throw appError(ErrorCode.VALIDATION, "Could not classify this text", HttpStatusCode.UnprocessableEntity)
+} catch (e: AnthropicTruncatedException) {
+    // Retrying the same text truncates again, so it's the input, not an outage.
+    throw appError(
+        ErrorCode.VALIDATION,
+        "That post is too long to analyze. Paste a shorter part of it (the request or offer itself).",
+        HttpStatusCode.UnprocessableEntity,
+    )
+} catch (e: AnthropicTimeoutException) {
+    throw appError(
+        ErrorCode.UPSTREAM_UNAVAILABLE,
+        "The analysis took too long. Please try again in a moment.",
+        HttpStatusCode.ServiceUnavailable,
+        expected = true,
+    )
+} catch (e: AnthropicMalformedResponseException) {
+    throw appError(ErrorCode.UPSTREAM_UNAVAILABLE, "AI classification returned an unreadable answer", HttpStatusCode.BadGateway)
 } catch (e: AnthropicCallException) {
-    throw appError(ErrorCode.UPSTREAM_UNAVAILABLE, e.message ?: "AI call failed", HttpStatusCode.BadGateway)
+    // Fixed text for the caller; e.message (status + error type only) stays in the server log.
+    classifyLog.warn("Anthropic call failed: ${e.message}")
+    throw appError(
+        ErrorCode.UPSTREAM_UNAVAILABLE,
+        "AI classification is temporarily unavailable. Please try again later.",
+        HttpStatusCode.BadGateway,
+    )
 }
 
 /** Validates an edited-preview confirm (poster-corrected content) before it's queued for moderation. */

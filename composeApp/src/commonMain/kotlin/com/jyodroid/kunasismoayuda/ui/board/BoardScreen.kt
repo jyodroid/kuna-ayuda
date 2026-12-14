@@ -1,5 +1,7 @@
 package com.jyodroid.kunasismoayuda.ui.board
 
+import androidx.compose.ui.text.style.TextAlign
+import com.jyodroid.kunasismoayuda.ui.CenteredState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +55,7 @@ import com.jyodroid.kunasismoayuda.resources.board_collection_points
 import androidx.compose.material3.Icon
 import org.jetbrains.compose.resources.painterResource
 import com.jyodroid.kunasismoayuda.resources.Res
+import com.jyodroid.kunasismoayuda.ui.CommunityNotice
 import com.jyodroid.kunasismoayuda.resources.ic_add
 import com.jyodroid.kunasismoayuda.resources.board_email
 import com.jyodroid.kunasismoayuda.resources.board_kind_offer
@@ -87,6 +90,8 @@ fun BoardScreen(
     onSearch: () -> Unit,
     onResolve: (Int) -> Unit,
     onToggleNearMe: () -> Unit = {},
+    /** The selected country has no local moderators yet (`Country.beta`). */
+    trialCountry: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxSize()) {
@@ -179,16 +184,17 @@ fun BoardScreen(
                         }
                     }
 
-                    state.error -> Centered {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(stringResource(Res.string.board_error))
-                            Button(onClick = onRetry, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) {
-                                Text(stringResource(Res.string.retry))
-                            }
+                    state.error -> CenteredState(notice = { CommunityNotice(Res.string.board_unverified, trialCountry, Modifier.padding(top = 16.dp), TextAlign.Center) }) {
+                        Text(stringResource(Res.string.board_error), textAlign = TextAlign.Center)
+                        Button(onClick = onRetry, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) {
+                            Text(stringResource(Res.string.retry))
                         }
                     }
 
-                    state.posts.isEmpty() -> Centered { Text(stringResource(Res.string.board_empty)) }
+                    // Empty is the likeliest state in a trial country — exactly where the trial line matters.
+                    state.posts.isEmpty() -> CenteredState(notice = { CommunityNotice(Res.string.board_unverified, trialCountry, Modifier.padding(top = 16.dp), TextAlign.Center) }) {
+                        Text(stringResource(Res.string.board_empty), textAlign = TextAlign.Center)
+                    }
 
                     else -> LazyColumn(
                         modifier = Modifier.fillMaxSize(),
@@ -196,11 +202,7 @@ fun BoardScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         item {
-                            Text(
-                                text = stringResource(Res.string.board_unverified),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            CommunityNotice(Res.string.board_unverified, trialCountry)
                         }
                         items(state.posts, key = { it.id }) { post ->
                             PostCard(
@@ -374,14 +376,6 @@ private fun CollectionPoints(points: List<CollectionPoint>, full: Boolean) {
     }
 }
 
+/** Loading uses the same scrollable, FAB-clear layout as the empty/error states. */
 @Composable
-private fun Centered(content: @Composable () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite },
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) { content() }
-}
+private fun Centered(content: @Composable () -> Unit) = CenteredState(status = content)

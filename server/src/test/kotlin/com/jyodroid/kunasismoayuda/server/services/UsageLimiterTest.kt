@@ -15,6 +15,7 @@ class UsageLimiterTest {
     private val unusedRepo = object : ApiUsageRepository {
         override fun tryConsume(feature: String, period: String, limit: Int) = error("db not used")
         override fun increment(feature: String, period: String) = error("db not used")
+        override fun release(feature: String, period: String) = error("db not used")
         override fun countFor(feature: String, period: String): Int = error("db not used")
     }
 
@@ -29,6 +30,33 @@ class UsageLimiterTest {
         val limits = UsageLimiter.limitsFromEnv { env[it] }
         assertEquals(5, limits[UsageLimiter.FEATURE_ANTHROPIC])
         assertNull(limits[UsageLimiter.FEATURE_FACTCHECK])
+    }
+
+    @Test
+    fun a_mistyped_limit_fails_closed_instead_of_removing_the_cap() {
+        val env = mapOf("ANTHROPIC_MONTHLY_LIMIT" to "1,000", "FACTCHECK_MONTHLY_LIMIT" to "-3")
+        val limits = UsageLimiter.limitsFromEnv { env[it] }
+        assertEquals(0, limits[UsageLimiter.FEATURE_ANTHROPIC])
+        assertEquals(0, limits[UsageLimiter.FEATURE_FACTCHECK])
+    }
+
+    @Test
+    fun reserve_takes_a_unit_up_front_and_release_gives_it_back() {
+        val l = limiter(2)
+        l.reserve("f")
+        l.reserve("f")
+        assertThrows<UsageLimitReachedException> { l.reserve("f") } // both units in flight
+        l.release("f")
+        l.reserve("f") // the released unit is available again
+        assertEquals(2, l.usedThisMonth("f"))
+    }
+
+    @Test
+    fun release_goes_back_to_the_month_the_unit_was_reserved_in() {
+        val l = limiter(2)
+        assertEquals(l.reserve("f"), l.reserve("f"))
+        l.release("f", "1999-01") // a unit from another month: must not free THIS month's
+        assertThrows<UsageLimitReachedException> { l.reserve("f") }
     }
 
     @Test

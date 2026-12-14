@@ -13,6 +13,10 @@
     <string name="country_picker_subtitle">Anda akan melihat gempa, tempat terdampak, dan titik bantuan untuk negara tersebut. Anda dapat mengubahnya nanti di Ringkasan.</string>
     <string name="country_change">Ubah</string>
     <string name="country_suggested">Disarankan</string>
+    <string name="country_beta">Uji coba</string>
+    <string name="country_beta_picker_hint">“Uji coba”: belum ada moderator lokal di negara tersebut. Data resmi gempa, kebakaran, dan titik bantuan tetap berfungsi sama.</string>
+    <string name="community_beta_notice">Negara uji coba: belum ada moderator lokal, jadi penghapusan konten palsu atau menyinggung bisa memakan waktu lebih lama.</string>
+    <string name="classify_beta_notice">Negara uji coba: belum ada moderator lokal, jadi persetujuan kiriman Anda bisa memakan waktu lebih lama.</string>
     <string name="country_colombia">Kolombia</string>
     <string name="country_indonesia">Indonesia</string>
     <string name="country_spain">Spanyol</string>
@@ -146,7 +150,7 @@
     <string name="board_loading">Memuat kiriman…</string>
     <string name="board_error">Tidak dapat memuat kiriman.</string>
     <string name="board_empty">Belum ada kiriman. Jadilah yang pertama.</string>
-    <string name="board_unverified">Kiriman komunitas. Verifikasi sebelum bertindak dan lindungi data pribadi Anda.</string>
+    <string name="board_unverified">Kiriman komunitas, tidak selalu terverifikasi. Pastikan dulu sebelum menyumbang uang atau membagikan data Anda.</string>
     <string name="board_new">Kirim</string>
     <string name="board_new_title">Kiriman baru</string>
     <string name="board_paste_cta">Tempel kiriman</string>
@@ -443,6 +447,7 @@
     <string name="search_tab_safe">Selamat</string>
     <string name="safe_empty">Belum ada kabar orang yang selamat.</string>
     <string name="safe_unverified">Kabar dari komunitas, belum terverifikasi.</string>
+    <string name="search_unverified">Laporan komunitas, belum terverifikasi. Pastikan dengan siapa Anda berbicara sebelum membagikan data atau memberikan uang.</string>
     <string name="safe_rationale">Jika komunikasi lambat, beri tahu orang terkasih bahwa Anda baik-baik saja. Tanpa sinyal, kabar Anda disimpan dan dikirim otomatis saat kembali daring.</string>
     <string name="mod_country_all">Semua</string>
     <string name="safe_status">Selamat</string>

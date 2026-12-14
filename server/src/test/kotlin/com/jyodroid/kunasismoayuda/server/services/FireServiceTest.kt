@@ -3,9 +3,18 @@ package com.jyodroid.kunasismoayuda.server.services
 import com.jyodroid.kunasismoayuda.server.routes.dto.FireResponse
 import com.jyodroid.kunasismoayuda.server.upstream.BBox
 import com.jyodroid.kunasismoayuda.server.upstream.FireSource
+import com.jyodroid.kunasismoayuda.server.upstream.FirmsSource
+import com.jyodroid.kunasismoayuda.server.upstream.GdacsFireSource
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import kotlin.coroutines.cancellation.CancellationException
 
 class FireServiceTest {
 
@@ -58,5 +67,117 @@ class FireServiceTest {
 
         val result = service.recentFires("CO").map { it.id }
         assertEquals(listOf("b", "far"), result) // cluster collapses to "b"; ranked by FRP (90 > 50)
+    }
+
+    @Test
+    fun records_which_source_served_the_last_fetch() = runBlocking {
+        val fallback = source("fallback", listOf(fire("x", null, 1)))
+        val service = FireService(emptySource, fallback)
+        service.recentFires("co")
+        val status = service.lastFetch!!
+        assertEquals("CO", status.country)
+        assertEquals("fallback", status.sourceUsed)
+        assertEquals(1, status.returned)
+
+        val primaryService = FireService(source("primary", listOf(fire("p", 5.0, 1))), fallback)
+        primaryService.recentFires("CO")
+        assertEquals("primary", primaryService.lastFetch!!.sourceUsed)
+    }
+
+    private class CountingSource(override val name: String, private val fires: List<FireResponse>) : FireSource {
+        var calls = 0
+        override suspend fun recentFires(bbox: BBox): List<FireResponse> { calls++; return fires }
+    }
+
+    @Test
+    fun unknown_countries_share_colombias_cache_entry() = runBlocking {
+        // Arbitrary ?country= values must not each force an upstream fetch (cache-bypass DoS).
+        val primary = CountingSource("p", listOf(fire("a", 5.0, 1)))
+        val service = FireService(primary, emptySource)
+        service.recentFires("CO")
+        service.recentFires("a1")
+        service.recentFires("zz")
+        service.recentFires("co")
+        assertEquals(1, primary.calls)
+        assertEquals("CO", FireService.normalizeCountry("a1"))
+        assertEquals("PE", FireService.normalizeCountry(" pe "))
+    }
+
+    @Test
+    fun countries_do_not_evict_each_other() = runBlocking {
+        val primary = CountingSource("p", listOf(fire("a", 5.0, 1)))
+        val service = FireService(primary, emptySource)
+        service.recentFires("CO")
+        service.recentFires("ID")
+        service.recentFires("CO")
+        service.recentFires("ID")
+        assertEquals(2, primary.calls)
+    }
+
+    @Test
+    fun an_empty_result_from_failures_is_cached_only_briefly() = runBlocking {
+        var clock = 0L
+        val throwing = object : FireSource {
+            override val name = "boom"
+            var calls = 0
+            override suspend fun recentFires(bbox: BBox): List<FireResponse> { calls++; throw RuntimeException("down") }
+        }
+        val service = FireService(throwing, emptySource, cacheTtlMillis = 60_000, failureCacheTtlMillis = 10_000, now = { clock })
+        assertEquals(emptyList<FireResponse>(), service.recentFires("CO"))
+        clock = 5_000
+        service.recentFires("CO")
+        assertEquals(1, throwing.calls) // still inside the short failure TTL
+        clock = 11_000
+        service.recentFires("CO")
+        assertEquals(2, throwing.calls) // retried after 10 s, not after a full minute
+    }
+
+    @Test
+    fun cancellation_is_not_swallowed_as_a_source_failure() {
+        val cancelling = object : FireSource {
+            override val name = "cancel"
+            override suspend fun recentFires(bbox: BBox): List<FireResponse> = throw CancellationException("client gone")
+        }
+        val fallback = CountingSource("fallback", listOf(fire("x", 1.0, 1)))
+        val service = FireService(cancelling, fallback)
+        assertThrows<CancellationException> { runBlocking { service.recentFires("CO") } }
+        assertEquals(0, fallback.calls)
+        assertNull(service.lastFetch) // nothing cached or recorded for a cancelled request
+    }
+
+    @Test
+    fun a_real_gdacs_outage_is_cached_only_briefly() = runBlocking {
+        // The production sources (not a throwing stub): GDACS answering 500 must count as a FAILURE, so the
+        // empty feed is retried after the short failure TTL instead of staying blank for a full minute.
+        var clock = 0L
+        var gdacsCalls = 0
+        val engine = MockEngine { gdacsCalls++; respond("upstream down", HttpStatusCode.InternalServerError) }
+        val firmsDisabled = FirmsSource(HttpClient(engine), mapKey = null)
+        val service = FireService(
+            firmsDisabled, GdacsFireSource(HttpClient(engine)),
+            cacheTtlMillis = 60_000, failureCacheTtlMillis = 10_000, now = { clock },
+        )
+        assertEquals(emptyList<FireResponse>(), service.recentFires("CO"))
+        clock = 11_000
+        service.recentFires("CO")
+        assertEquals(2, gdacsCalls)
+    }
+
+    @Test
+    fun a_gdacs_204_or_empty_body_is_no_fires_not_an_outage() = runBlocking {
+        // GDACS answers "nothing" with 204 / an empty body: a real answer, cached for the full TTL.
+        listOf(HttpStatusCode.NoContent to "", HttpStatusCode.OK to "  ").forEach { (status, body) ->
+            var clock = 0L
+            var gdacsCalls = 0
+            val engine = MockEngine { gdacsCalls++; respond(body, status) }
+            val service = FireService(
+                FirmsSource(HttpClient(engine), mapKey = null), GdacsFireSource(HttpClient(engine)),
+                cacheTtlMillis = 60_000, failureCacheTtlMillis = 10_000, now = { clock },
+            )
+            assertEquals(emptyList<FireResponse>(), service.recentFires("CO"))
+            clock = 11_000
+            service.recentFires("CO")
+            assertEquals(1, gdacsCalls, "status $status")
+        }
     }
 }

@@ -13,6 +13,10 @@
     <string name="country_picker_subtitle">You’ll see earthquakes, affected places and help points for that country. You can change it later in Overview.</string>
     <string name="country_change">Change</string>
     <string name="country_suggested">Suggested</string>
+    <string name="country_beta">Trial</string>
+    <string name="country_beta_picker_hint">“Trial”: there are no local moderators in that country yet. Official quakes, fires and help points work the same.</string>
+    <string name="community_beta_notice">Trial country: there are no local moderators yet, so removing false or abusive content may take longer.</string>
+    <string name="classify_beta_notice">Trial country: there are no local moderators yet, so approving your post may take longer.</string>
     <string name="country_colombia">Colombia</string>
     <string name="country_indonesia">Indonesia</string>
     <string name="country_spain">Spain</string>
@@ -146,7 +150,7 @@
     <string name="board_loading">Loading posts…</string>
     <string name="board_error">Couldn’t load posts.</string>
     <string name="board_empty">No posts yet. Be the first to post.</string>
-    <string name="board_unverified">Community posts. Verify before acting and protect your personal data.</string>
+    <string name="board_unverified">Community posts, not always verified. Confirm before donating money or sharing your data.</string>
     <string name="board_new">Post</string>
     <string name="board_new_title">New post</string>
     <string name="board_paste_cta">Paste a post</string>
@@ -443,6 +447,7 @@
     <string name="search_tab_safe">Safe</string>
     <string name="safe_empty">No safe check-ins yet.</string>
     <string name="safe_unverified">Community check-ins, unverified.</string>
+    <string name="search_unverified">Community reports, unverified. Confirm who you’re dealing with before sharing your data or handing over money.</string>
     <string name="safe_rationale">If communications are slow, let your loved ones know you're OK. With no signal, your check-in is saved and sent automatically once you're back online.</string>
     <string name="mod_country_all">All</string>
     <string name="safe_status">Safe</string>

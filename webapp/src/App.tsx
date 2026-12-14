@@ -40,7 +40,9 @@ function TopBar() {
     }`;
 
   return (
-    <header className="sticky top-0 z-10 border-b border-neutral-200 bg-white/90 backdrop-blur">
+    // Sticky only on screens wide AND tall enough: at 400% zoom (320×256 CSS px) a pinned, wrapped header
+    // covered ~80% of the viewport (WCAG 1.4.10 / 2.4.11), so there it scrolls away with the page.
+    <header className="relative top-0 z-10 border-b border-neutral-200 bg-white/90 backdrop-blur [@media(min-width:640px)_and_(min-height:500px)]:sticky">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
         {/* Brand → marketing landing (which links back here). */}
         <a href="/" className="flex items-center gap-2" title="Kuna Ayuda">
@@ -48,7 +50,7 @@ function TopBar() {
           <span className="text-lg font-bold text-primary">{t("app_name")}</span>
         </a>
 
-        <nav className="order-3 flex w-full gap-1 sm:order-none sm:w-auto">
+        <nav className="order-3 flex w-full flex-wrap gap-1 sm:order-none sm:w-auto">
           <NavLink to="/" className={navItem} end>
             {t("nav_map")}
           </NavLink>
@@ -79,6 +81,7 @@ function TopBar() {
             {COUNTRIES.map((c) => (
               <option key={c.code} value={c.code}>
                 {c.flag} {lang === "es" ? c.nameEs : c.nameEn}
+                {c.beta ? ` · ${t("country_beta")}` : ""}
               </option>
             ))}
           </select>

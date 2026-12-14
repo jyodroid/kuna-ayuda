@@ -3,6 +3,7 @@ package com.jyodroid.kunasismoayuda.server.upstream
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.isSuccess
@@ -29,36 +30,46 @@ class FactCheckClient(
 
     val isConfigured: Boolean get() = !apiKey.isNullOrBlank()
 
+    /** A search's outcome: [failed] = the call didn't produce an answer (so it can be retried / refunded);
+     *  otherwise [note] is the moderator note, or null when nothing matched. */
+    data class Outcome(val note: String?, val failed: Boolean)
+
+    /** Search fact-checks matching [query]; the note (or null) — failures read as "no note". */
+    suspend fun searchSummary(query: String, languageCode: String? = null): String? = search(query, languageCode).note
+
     /**
-     * Search fact-checks matching [query]; returns a compact moderator note (top matches, rating +
-     * publisher + link) or null when disabled, on error, or when nothing matches.
+     * Search fact-checks matching [query]: a compact moderator note (top matches, rating + publisher +
+     * link), no note when nothing matches, or `failed` on a transport error / non-2xx / unreadable body.
      */
-    suspend fun searchSummary(query: String, languageCode: String? = null): String? {
-        val key = apiKey?.takeIf { it.isNotBlank() } ?: return null
-        val q = query.trim().take(MAX_QUERY_CHARS).ifBlank { return null }
+    suspend fun search(query: String, languageCode: String? = null): Outcome {
+        val key = apiKey?.takeIf { it.isNotBlank() } ?: return Outcome(null, failed = true)
+        val q = query.trim().take(MAX_QUERY_CHARS).ifBlank { return Outcome(null, failed = false) }
 
         val response: HttpResponse = try {
             http.get(SEARCH_URL) {
                 parameter("query", q)
                 parameter("pageSize", MAX_RESULTS)
                 if (!languageCode.isNullOrBlank()) parameter("languageCode", languageCode)
-                parameter("key", key)
+                // The key goes in a header, never the URL: Ktor's timeout exceptions quote the full URL.
+                header("X-Goog-Api-Key", key)
             }
         } catch (e: Exception) {
-            logger.warn("Fact Check request failed", e)
-            return null
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            logger.warn("Fact Check request failed (${e::class.simpleName})") // class only: no URL/query
+            return Outcome(null, failed = true)
         }
         if (!response.status.isSuccess()) {
-            logger.warn("Fact Check API ${response.status}")
-            return null
+            logger.warn("Fact Check API ${response.status.value}")
+            return Outcome(null, failed = true)
         }
 
         val body = runCatching { response.body<FactCheckResponse>() }.getOrElse {
-            logger.warn("Fact Check parse failed", it)
-            return null
+            if (it is kotlinx.coroutines.CancellationException) throw it
+            logger.warn("Fact Check parse failed (${it::class.simpleName})")
+            return Outcome(null, failed = true)
         }
         val claims = body.claims.orEmpty()
-        if (claims.isEmpty()) return null
+        if (claims.isEmpty()) return Outcome(null, failed = false)
 
         val lines = claims.take(MAX_RESULTS).mapNotNull { claim ->
             val review = claim.claimReview?.firstOrNull() ?: return@mapNotNull null
@@ -67,8 +78,8 @@ class FactCheckClient(
             val url = review.url?.let { " — $it" } ?: ""
             "• [$rating] $publisher$url"
         }
-        if (lines.isEmpty()) return null
-        return "Verificaciones relacionadas (Google Fact Check):\n" + lines.joinToString("\n")
+        if (lines.isEmpty()) return Outcome(null, failed = false)
+        return Outcome("Verificaciones relacionadas (Google Fact Check):\n" + lines.joinToString("\n"), failed = false)
     }
 
     private companion object {

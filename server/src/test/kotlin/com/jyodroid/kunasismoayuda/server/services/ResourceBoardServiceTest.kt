@@ -1,6 +1,10 @@
 package com.jyodroid.kunasismoayuda.server.services
 
+import com.jyodroid.kunasismoayuda.server.ai.AnthropicCallException
 import com.jyodroid.kunasismoayuda.server.ai.AnthropicClient
+import com.jyodroid.kunasismoayuda.server.ai.AnthropicMalformedResponseException
+import com.jyodroid.kunasismoayuda.server.ai.AnthropicRefusalException
+import com.jyodroid.kunasismoayuda.server.ai.AnthropicTruncatedException
 import com.jyodroid.kunasismoayuda.server.ai.ClassifiedPost
 import com.jyodroid.kunasismoayuda.server.domain.models.NewResourcePost
 import com.jyodroid.kunasismoayuda.server.domain.models.ResourcePost
@@ -114,12 +118,13 @@ class ResourceBoardServiceTest {
     private val unusedUsageRepo = object : ApiUsageRepository {
         override fun tryConsume(feature: String, period: String, limit: Int) = error("db not used")
         override fun increment(feature: String, period: String) = error("db not used")
+        override fun release(feature: String, period: String) = error("db not used")
         override fun countFor(feature: String, period: String): Int = error("db not used")
     }
 
-    private fun limiter(anthropicLimit: Int? = null) = UsageLimiter(
+    private fun limiter(anthropicLimit: Int? = null, factCheckLimit: Int? = 0) = UsageLimiter(
         unusedUsageRepo,
-        mapOf(UsageLimiter.FEATURE_ANTHROPIC to anthropicLimit, UsageLimiter.FEATURE_FACTCHECK to 0),
+        mapOf(UsageLimiter.FEATURE_ANTHROPIC to anthropicLimit, UsageLimiter.FEATURE_FACTCHECK to factCheckLimit),
     )
 
     private fun classified(
@@ -307,6 +312,82 @@ class ResourceBoardServiceTest {
             runBlocking { svc.classifyPreview("texto nuevo", "CO") }
         }
         coVerify(exactly = 0) { anthropic.classify(any(), any(), any()) }
+    }
+
+    @Test
+    fun billed_failures_count_against_the_cap() {
+        // A refused / truncated / malformed answer was still billed by Anthropic: it must move the cap,
+        // otherwise a crafted post could be replayed forever at the owner's expense.
+        val usage = limiter(anthropicLimit = 3)
+        val failures = listOf(AnthropicRefusalException(), AnthropicTruncatedException(), AnthropicMalformedResponseException("x"))
+        failures.forEachIndexed { i, failure ->
+            val anthropic = mockk<AnthropicClient> {
+                every { isConfigured } returns true
+                coEvery { classify(any(), any(), any()) } throws failure
+            }
+            val (svc, _, _) = service(usage = usage, anthropic = anthropic)
+            assertThrows<RuntimeException> { runBlocking { svc.classifyPreview("texto fallido $i", "CO") } }
+        }
+        assertEquals(3, usage.usedThisMonth(UsageLimiter.FEATURE_ANTHROPIC))
+        val (svc, _, anthropic) = service(usage = usage)
+        assertThrows<UsageLimitReachedException> { runBlocking { svc.classifyPreview("otro texto", "CO") } }
+        coVerify(exactly = 0) { anthropic.classify(any(), any(), any()) }
+    }
+
+    @Test
+    fun unexpected_errors_and_cancellation_keep_the_reserved_unit() {
+        // Not provably unbilled → stays counted (conservative for a personally-funded budget).
+        val usage = limiter(anthropicLimit = 5)
+        listOf(IllegalStateException("odd shape"), kotlinx.coroutines.CancellationException("gone")).forEachIndexed { i, failure ->
+            val anthropic = mockk<AnthropicClient> {
+                every { isConfigured } returns true
+                coEvery { classify(any(), any(), any()) } throws failure
+            }
+            val (svc, _, _) = service(usage = usage, anthropic = anthropic)
+            assertThrows<Throwable> { runBlocking { svc.classifyPreview("texto raro $i", "CO") } }
+        }
+        assertEquals(2, usage.usedThisMonth(UsageLimiter.FEATURE_ANTHROPIC))
+    }
+
+    @Test
+    fun unbilled_failures_do_not_count_against_the_cap() {
+        // A non-2xx (bad key, outage) was not billed: it must not burn the budget.
+        val usage = limiter(anthropicLimit = 1)
+        val anthropic = mockk<AnthropicClient> {
+            every { isConfigured } returns true
+            coEvery { classify(any(), any(), any()) } throws AnthropicCallException("Anthropic API 401")
+        }
+        val (svc, _, _) = service(usage = usage, anthropic = anthropic)
+        assertThrows<AnthropicCallException> { runBlocking { svc.classifyPreview("texto", "CO") } }
+        assertEquals(0, usage.usedThisMonth(UsageLimiter.FEATURE_ANTHROPIC))
+    }
+
+    @Test
+    fun a_failed_fact_check_gives_its_unit_back_and_is_not_cached_as_checked() {
+        val usage = limiter(factCheckLimit = 5)
+        val cache = FakeCache()
+        val factCheck = mockk<FactCheckClient> {
+            every { isConfigured } returns true
+            coEvery { search(any(), any()) } returns FactCheckClient.Outcome(note = null, failed = true)
+        }
+        val (svc, _, _) = service(usage = usage, cache = cache, factCheck = factCheck)
+        runBlocking { svc.classifyPreview("texto con una afirmación", "CO") }
+        assertEquals(0, usage.usedThisMonth(UsageLimiter.FEATURE_FACTCHECK))
+        assertEquals(false, cache.store.values.single().checked)
+    }
+
+    @Test
+    fun a_fact_check_with_no_match_keeps_its_unit_and_is_cached_as_checked() {
+        val usage = limiter(factCheckLimit = 5)
+        val cache = FakeCache()
+        val factCheck = mockk<FactCheckClient> {
+            every { isConfigured } returns true
+            coEvery { search(any(), any()) } returns FactCheckClient.Outcome(note = null, failed = false)
+        }
+        val (svc, _, _) = service(usage = usage, cache = cache, factCheck = factCheck)
+        runBlocking { svc.classifyPreview("texto con una afirmación", "CO") }
+        assertEquals(1, usage.usedThisMonth(UsageLimiter.FEATURE_FACTCHECK))
+        assertEquals(true, cache.store.values.single().checked)
     }
 
     @Test

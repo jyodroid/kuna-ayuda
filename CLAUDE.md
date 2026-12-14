@@ -7,7 +7,20 @@ Guidance for Claude Code when working in this repository.
 **Kuna Ayuda** (user-facing display name; the repo, package `com.jyodroid.kunasismoayuda`, modules and
 DB names stay `kunasismoayuda`/`kuna-sismo-ayuda`) is a disaster-relief resource network, starting with
 earthquakes and prioritizing affected regions. It is **multi-country** — **Colombia (CO)**, **Indonesia (ID)**, **Spain (ES)**, **Italy (IT)** and **Peru (PE)** —
-with a first-run country picker (persisted) and a country switcher on the Overview tab. It is a Kotlin Multiplatform monorepo:
+with a first-run country picker (persisted) and a country switcher on the Overview tab. **Colombia is the
+focus country (2026-12-14)**: the others are **trial countries** — `Country.beta = true` (core/domain,
+required on every entry, guarded by `CountryDataTest`; `beta` in webapp `content/countries.ts`, guarded by
+`countries.test.ts`) → an **"En prueba" / "Trial" / "Uji coba" / "In prova"** label (plain words, not
+"Beta") in the picker/switcher (under the name, so it never squeezes at large font), a one-line
+explanation ABOVE the picker options, and — on the **community lists only** (Red de ayuda, Lost & Found,
+"A salvo"; app `ui/CommunityNotice`, web `components/CommunityNotice`, shown in the populated, **empty and
+error** states — in the app's empty/error views it comes AFTER the message + Retry, inside the scrollable,
+FAB-clear `ui/CenteredState` whose live region covers only the status) — a line that there are no local moderators yet, so **removing false or abusive content may
+take longer** (deliberately not "review": Lost & Found, "A salvo" and manual board posts are never
+reviewed). The one step that does wait on a moderator, the paste-and-classify preview, carries its own
+trial line (`classify_beta_notice`: approval may take longer). The lists also carry an "unverified, confirm
+before donating money or sharing your data" note in **every** country, Colombia included. No global banner. The picker order is
+`Country.pickerOrder(suggested)`: Colombia first, then the device suggestion. It is a Kotlin Multiplatform monorepo:
 
 - **Client** — Compose Multiplatform app targeting **Android, iOS, and Desktop (JVM)**. Shows a
   live, region-prioritized earthquake feed + an active-**wildfire** feed (second hazard) + a MapLibre
@@ -67,6 +80,10 @@ The client's build structure and convention plugins were ported from the `chatAp
 
 iOS: open `iosApp/iosApp.xcodeproj` in Xcode (the Compose framework is named `ComposeApp`).
 
+Dependencies (`gradle/libs.versions.toml`, the `landing/`, `webapp/` and `console/` npm folders, the
+workflows' actions) are updated on this machine with `/update-deps`: minor and patch with the checks
+passing, each major version proposed with what it needs changed.
+
 ### Local database setup (backend)
 The server needs Postgres only when a DB is configured (`DATABASE_URL_KUNA` or `DB_PASSWORD_KUNA`;
 otherwise it runs and `/api/*` return empty). Config comes from **project-scoped** env vars
@@ -115,20 +132,41 @@ otherwise it runs and `/api/*` return empty). Config comes from **project-scoped
   (which also sees the dependency copies) is unaffected. Verified: the fat jar applies V1–V13 on a fresh
   DB. **If the Flyway version changes, regenerate that file** (union of both jars' Plugin service files).
   `FlywayInitializer` also passes its own classloader explicitly.
-- **`ANTHROPIC_API_KEY`** (optional): enables the board's paste-and-classify endpoint. Without it,
+- **`ANTHROPIC_KUNA_API_KEY`** (optional): enables the board's paste-and-classify endpoint. Model defaults to
+  **`claude-haiku-5-5`** at `effort: low`, `max_tokens` 4000, with its **own 25 s request timeout**
+  (`REQUEST_TIMEOUT_MILLIS` — the shared client's 10 s is too short for a thinking model, and it must stay
+  under Heroku's 30 s router timeout so a slow call returns OUR JSON 503, not the router's HTML H12) (`AnthropicClient.DEFAULT_MODEL`; override with `ANTHROPIC_MODEL` — note an override doesn't bump `PROMPT_VERSION`, so cached results from the previous model are still served). Without it,
   `POST /api/board/classify` returns a clean `503`; the rest of the server runs normally.
+- **Heroku stack: `heroku-26`** (Ubuntu 26.04, supported to April 2031; upgraded 2026-12-14). Nothing in
+  the repo pins the stack: `system.properties` asks for `java.runtime.version=17` (supported on heroku-26;
+  its *default* would be 25, so keep it explicit), and the root `Procfile` runs the shaded jar, which binds
+  `$PORT` via `application.yaml`. The switch takes effect on the next deploy (CI's deploy job).
 - **`FIRMS_MAP_KEY`** (optional): a free NASA FIRMS Area-API key enabling the dense active-fire **point**
   feed on `GET /api/fires`. Without it FIRMS is disabled and the endpoint falls back to keyless GDACS
   wildfire events (coarser); the server runs normally either way.
+- **`FIRMS_SENSORS`** (optional): comma list of FIRMS products to query in parallel and merge; default
+  `VIIRS_NOAA20_NRT,VIIRS_NOAA21_NRT` (S-NPP NRT stopped publishing 2026-11-02).
 - **`FACT_CHECK_API_KEY`** (optional): a free Google **Fact Check Tools API** key. When set, the board
   paste-and-classify flow also searches the pasted text for matching fact-checks and attaches a
   moderator-facing note (`resource_posts.fact_check`, shown in the moderation queue) — a *signal*, never
   an auto-reject. Unset ⇒ no fact-check note; classification still works.
 - **Spend caps** (`services/UsageLimiter`, this is a personally-funded project): **`ANTHROPIC_MONTHLY_LIMIT`**
   and **`FACTCHECK_MONTHLY_LIMIT`** are per-feature **monthly** call caps. Unset/blank ⇒ unlimited; `0` ⇒
-  disabled; `N>0` ⇒ N calls/UTC-month. When the cap is hit, `POST /api/board/classify` returns **429**
-  and stops calling out (checked BEFORE the paid call; the Anthropic count records only on **success** so
-  a bad key can't burn the budget). Counts persist in `api_usage` (survives restarts; in-memory fallback
+  disabled; `N>0` ⇒ N calls/UTC-month; **anything else (`1,000`, `500/mo`, `-1`) fails CLOSED to `0`** with
+  an error log (a typo must not silently remove the cap), and the preflight warns when a paid key is set
+  without its cap. When the cap is hit, `POST /api/board/classify` returns **429**. The Anthropic unit is
+  **reserved atomically BEFORE the paid call** (`UsageLimiter.reserve` → a conditional `UPDATE … SET
+  count = count + 1 WHERE count < limit`, so concurrent requests can't all slip under the cap) and is
+  **given back** (`release`) only when the call provably wasn't billed — a non-2xx/transport failure
+  (`AnthropicCallException`), out of credits, no key — so a bad key can't burn the budget. Everything else
+  keeps it: success, a billed failure (refusal / `max_tokens` truncation / malformed answer / timeout — the
+  `BilledAnthropicFailure` exceptions), an unexpected error, a cancellation. Callers never see Anthropic's
+  raw error body (status + `error.type` go to the log only); `AnthropicClientTest` (MockEngine) pins each
+  billed/unbilled branch. A unit is released into the **month it was reserved in** (`reserve` returns the
+  period). Fact-check is reserve-first too: a **failed** search (bad key, Google down — `FactCheckClient.search`
+  → `Outcome.failed`) gives its unit back and is cached as `checked = false`; "no match" keeps it. The
+  Fact Check key goes in the `X-Goog-Api-Key` header (never the URL), and its errors log the class name only. A truncation
+  maps to **422** (retrying the same text truncates again), a timeout to **503**. Counts persist in `api_usage` (survives restarts; in-memory fallback
   when no DB). A **`classify_cache`** table memoizes the classify+fact-check result by a SHA-256 of the
   normalized pasted text, so the same viral post pasted again is served from cache with **no** paid call.
 - **Moderator auth** — only moderators ever authenticate; every regular user (quakes, shelters, SOS,
@@ -187,8 +225,28 @@ otherwise it runs and `/api/*` return empty). Config comes from **project-scoped
   (`configureSecurityPreflight()`, runs **first** in `module()`): in production (`APP_ENV`/`KTOR_ENV` =
   `production`|`prod`) a missing/default `JWT_SECRET` — the one catastrophic gap, since it makes
   ADMIN/SUPERADMIN JWTs forgeable — **aborts boot** (`IllegalStateException`, exit 1); softer gaps
-  (unset `ALLOWED_ORIGIN`/`APP_CLIENT_KEY`, absent or <12-char `ADMIN_PASSWORD`) log `[security]`
+  (unset `ALLOWED_ORIGIN`/`APP_CLIENT_KEY`, absent or <12-char `ADMIN_PASSWORD`, a paid AI/fact-check key
+  without its monthly cap) log `[security]`
   warnings in every env but never block. Dev (env unset) only ever warns, so nothing changes locally.
+
+## Agent team and reviews (`.claude/`)
+Adapted from the herrajes-el-paisa setup (2026-12-14). **Agents** (`.claude/agents/`): `jefe-de-equipo`
+(team lead — run as the main agent: `claude --agent jefe-de-equipo --permission-mode plan`; plans,
+delegates, checks, closes with `/feature-review`), `backend-expert` (`server/`), `frontend-expert`
+(`webapp/`, `console/`, `landing/`), `kmp-expert` (`composeApp/`, `core/`, `feature/`, `iosApp/`), and the
+read-only `security-reviewer` + `ui-reviewer`. Each specialist is fenced by a `PreToolUse` hook
+(`.claude/hooks/lane-guard.py <server|web|client|reviewer>`: writes outside its lane, git writes, Heroku,
+`:server:stage`, the bundle-copy tasks, an applied migration, a route importing Exposed/Koin,
+`dangerouslySetInnerHTML`, `openUri("tel:")`, Google Maps links, the iOS version; it also looks inside
+`bash -c`/`sh -c`/`eval` and heredocs fed to a shell (≤3 levels, deeper ⇒ block), expands `VAR=…` set
+earlier in the command, scopes a subshell's `cd`, and **blocks** when it can't know a write target (a
+`$(…)` path other than a bare `$(mktemp)`/`$(mktemp -d)`, a mktemp path with `..`, an unknown variable, a
+relative path after an unfollowable `cd`), when it can't parse the command (`$'…'` quoting, unbalanced
+quotes), or on any internal error; known remaining gaps are in `IMPROVEMENTS.md`) — test it with
+`bash .claude/hooks/test-lane-guard.sh` after changing it. **Skills**: `/feature-review` (parallel
+reviewers + `/insecure-defaults:audit server` → one prioritized table, asks before fixing; skipped
+defects go to `IMPROVEMENTS.md`), `/revisar-dependencias` (read-only dependency proposal, saved to
+`../kuna-revisiones-dependencias/`), `/update-deps` (applies a chosen proposal; the user does the git).
 
 ## Architecture
 
@@ -203,7 +261,16 @@ otherwise it runs and `/api/*` return empty). Config comes from **project-scoped
   `AuthService` + `AdminUserRepository`); `GET/POST/DELETE /api/admins` (**super-admin only** —
   moderator-account management, `AdminService` + `AdminRoutes`); `GET /api/quakes` (public, `?country=CO|ID|ES` picks the
   bbox via `CountryBBoxes`; SGC primary only for CO, else USGS); `GET /api/fires` (public,
-  `?country=CO|ID|ES|IT|PE` — active wildfires, FIRMS primary when `FIRMS_MAP_KEY` set else GDACS fallback);
+  `?country=CO|ID|ES|IT|PE` — active wildfires, FIRMS primary when `FIRMS_MAP_KEY` set else GDACS fallback;
+  unknown codes are served as CO under CO's cache entry; one cache entry + lock **per country**; sources
+  THROW on failure (`FireSourceUnavailableException` — FIRMS when every sensor fails, GDACS on a non-2xx or
+  an unreadable body; a GDACS **204 / empty body is "no fires"**, cached for the full TTL)
+  so an empty result from an outage is cached only **10 s**, not the 60 s TTL) +
+  `GET /api/fires/status` (**admin** — FIRMS diagnostics: enabled, sensors, per-sensor/area rows, errors
+  with the key masked, `lastNonEmptyAtMillis`, `silentFetches`, last source used; `FireService.status()`).
+  **Dark-sensor warning:** a sensor that returns 0 rows while another sensor sees fires over the same area
+  for `FirmsSource.SILENT_FETCHES_WARN` (5) fetches in a row is logged once at WARN — a cross-sensor signal,
+  because Heroku restarts dynos daily so a "silent for 24 h since boot" timer would never fire;
   `GET /api/shelters` (public,
   moderated, `?country=` filtered) + `POST/PUT/DELETE /api/shelters` (**admin-only**, anti-fraud; POST
   carries `country`; `PUT /{id}` edits an active point → 200 / 404); `GET /api/board` (public, `?country=` +
@@ -249,7 +316,7 @@ otherwise it runs and `/api/*` return empty). Config comes from **project-scoped
   are **kept for back-compat** with already-shipped app binaries (the new app uses only confirm-edit). The
   `contactPhone` extraction rule was tightened — **a single primary callable number** (if a post lists
   several, the first goes here and ALL stay in `description`; never two numbers merged like "1111 2222",
-  which broke the "call" action) — moving `PROMPT_VERSION`→`v6`. `ui/board/ClassifyPostScreen` renders the
+  which broke the "call" action) — moving `PROMPT_VERSION`→`v6`. **v7** (2026-12-14): model → `claude-haiku-5-5`. `ui/board/ClassifyPostScreen` renders the
   preview's core fields as editable chips/`OutlinedTextField`s (collection points + fact-check + risk
   flags stay read-only). Then `POST /api/board/{id}/resolve`
   (**public, device-gated** — the creating device closes its own post by presenting the `owner_secret`
@@ -312,8 +379,16 @@ otherwise it runs and `/api/*` return empty). Config comes from **project-scoped
   `disaster_reports` tables for the ingestion job, deduped by a `(source, external_id)` unique key with
   a `fetched_at` staleness stamp), and `V10`/`V11` (multi-country — see the migrations note above) own
   the schema.
-  `configureRateLimit()` (`config/RateLimit.kt`) installs **`XForwardedHeaders`** (so the limiter keys
-  on the real client IP behind Heroku's proxy via `X-Forwarded-For`, not the router) and registers two
+  `configureRateLimit()` (`config/RateLimit.kt`) keys on **`config/ClientIp.kt realClientIp()`** — the
+  real client IP behind Heroku's proxy: **every** `X-Forwarded-For` header line joined, then the entry
+  **`TRUSTED_PROXY_HOPS`** (default **1** = Heroku's router) from the end; earlier entries are
+  client-supplied and forgeable. **Put a CDN in front of Heroku ⇒ set `TRUSTED_PROXY_HOPS=2`**, or every
+  user behind one edge shares a bucket; **`0` = no proxy** (self-hosted: the header is ignored); garbage ⇒
+  1 with an error log. It ALSO installs Ktor's **`XForwardedHeaders`** — not for the IP (that plugin reads
+  only the first header line) but because **CORS judges "same origin" from `request.origin`**: without the
+  forwarded scheme/host/port, a same-origin `https://…herokuapp.com` POST (console login) is compared to
+  `http://…:80` and refused with 403 (`CorsBehindProxyTest`). `routes/RouteSecurity clientIp()` (the audit log) uses the same
+  function; `ClientIpTest` covers it. It registers two
   **per-IP** limiters (`requestKey { client IP }`, blank → shared `"unknown"` bucket): **`board`** (5
   writes / 60s — board + search + photo POSTs) and a separate **`login`** (10 attempts / 5 min — the
   moderator login, its own bucket so board spam and credential brute-forcing can't starve each other).
@@ -502,7 +577,10 @@ depends on everything KMP; `:server` is independent.
   aggregated by `services/FireService` (per-country bbox via `CountryBBoxes`, 60s cache) over two
   `upstream/FireSource`s: **NASA FIRMS** (`FirmsSource` — Area **CSV** API, VIIRS/MODIS active-fire
   points with FRP; needs a free **`FIRMS_MAP_KEY`** env — when unset the source is disabled and returns
-  empty) and **GDACS wildfire events** (`GdacsFireSource` — the keyless fallback; uses the **EVENTS4APP**
+  empty; queries and merges **`VIIRS_NOAA20_NRT` + `VIIRS_NOAA21_NRT`** by default, overridable via
+  `FIRMS_SENSORS` (comma list) — **S-NPP NRT stopped publishing 2026-11-02**, which silently emptied the
+  feed; diagnose with the admin-only **`GET /api/fires/status`** (FIRMS enabled, per-sensor last row
+  count/error, which source served the last fetch)) and **GDACS wildfire events** (`GdacsFireSource` — the keyless fallback; uses the **EVENTS4APP**
   endpoint, since `SEARCH?eventlist=WF` returns 204, filtered to the country bbox). Normalized to
   `FireResponse` (frpMw/confidence/brightnessK/place), then **ranked by FRP and capped to
   `FireService.DEFAULT_MAX_FIRES` (200) most intense** (FIRMS can return thousands/country — Indonesia
@@ -581,8 +659,12 @@ Sections (routes): **Mapa** (`PanelPage`) · **Puntos de ayuda** (`SheltersPage`
 - **Guía is server-driven** — see the central guide endpoint below.
 **Serving/build**: `routes/Routing.kt` `staticResources("/app", "app")` + `/app`→`/app/` redirect
 (before the `/` catch-all, like `/console`); **`:server:buildWebapp`** (Exec npm build + Copy
-`dist`→`resources/app`) is a **manual dev task** mirroring `buildLanding`/`buildConsole` (add it to CI
-next to those). The marketing landing links to it ("App web" nav + hero button). Read-only in v1 (no
+`dist`→`resources/app`) mirrors `buildLanding`/`buildConsole`; CI (`ci.yml` deploy + `release.yml`) runs
+it, so run it by hand only for a local check or a Node-less deploy. CI's **`web-test`** job (matrix
+webapp + console) runs `npm ci && tsc --noEmit && npm test` and gates the deploy — and `release.yml` has the
+same job gating its server jar (the Gradle bundle tasks only `vite build`). `ci.yml` runs with a read-only
+`GITHUB_TOKEN` (`permissions: contents: read`), and the `web-test` checkouts don't persist credentials. `webapp/dist` is git-ignored
+(`webapp/.gitignore`, like `console/`). The marketing landing links to it ("App web" nav + hero button). Read-only in v1 (no
 posting/moderation from the web).
 
 ### Central guide endpoint (`GET /api/guide?country=&lang=`) — shared source of truth
@@ -740,8 +822,9 @@ Channels and safety Tips — merged so we stay at 5 tabs). Nav labels are center
   board** also has a best-effort **"nearest first"** near-me toggle (`BoardViewModel.toggleNearMe` +
   `core/domain RegionLocate` matches each post's region NAME to a `CountryRegions` city → `Geo.distanceKm`;
   unmatched posts sink). The **Guide → Tips** reorder to **During/After-first when a hazard is active**
-  (`GuideScreen(hazardActive=…)` → `SafetyTipsScreen`), and the **first-run country picker** floats the
-  device-locale country to the top with a "Sugerido" badge (`ui/settings deviceRegionCode` expect/actual).
+  (`GuideScreen(hazardActive=…)` → `SafetyTipsScreen`), and the **first-run country picker** lists
+  Colombia first, then the device-locale country with a "Sugerido" badge (`Country.pickerOrder`,
+  `ui/settings deviceRegionCode` expect/actual); badges wrap under the country name.
 - **Moderation is all-countries by default, with a country filter + badge** (not a hard scope — nothing
   goes unmoderated). The board moderation queue (`ui/moderation`) and the SOS responder view (`ui/sos`)
   show a **country badge** on every card (`ui/CountryFilterUi` `CountryBadge`, flag+code from the

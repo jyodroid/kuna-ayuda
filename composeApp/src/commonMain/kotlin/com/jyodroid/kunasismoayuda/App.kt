@@ -634,6 +634,7 @@ private fun AppContent(
                     onSearch = { navController.navigate(ROUTE_SEARCH) },
                     onResolve = boardViewModel::resolve,
                     onToggleNearMe = boardViewModel::toggleNearMe,
+                    trialCountry = country.beta,
                 )
             }
             composable(ROUTE_BOARD_CREATE) {
@@ -652,6 +653,7 @@ private fun AppContent(
                     onConfirm = boardViewModel::confirmClassified,
                     onEdit = boardViewModel::editClassified,
                     onKindChange = boardViewModel::setClassifyKind,
+                    trialCountry = country.beta,
                 )
             }
             composable(ROUTE_SEARCH) {
@@ -676,6 +678,7 @@ private fun AppContent(
                     // Hoisted sub-tab, so the Overview "Estoy a salvo" shortcut can open A-salvo directly.
                     mode = searchMode,
                     onModeChange = { searchMode = it },
+                    trialCountry = country.beta,
                 )
             }
             composable(ROUTE_SEARCH_CREATE) {

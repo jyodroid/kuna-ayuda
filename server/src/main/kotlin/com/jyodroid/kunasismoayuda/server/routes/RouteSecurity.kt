@@ -1,5 +1,6 @@
 package com.jyodroid.kunasismoayuda.server.routes
 
+import com.jyodroid.kunasismoayuda.server.config.realClientIp
 import com.jyodroid.kunasismoayuda.server.config.DatabaseFactory
 import com.jyodroid.kunasismoayuda.server.domain.models.Actor
 import com.jyodroid.kunasismoayuda.server.domain.models.Roles
@@ -19,10 +20,8 @@ private fun RoutingContext.callerRole(): String? =
 internal fun RoutingContext.callerEmail(): String? =
     call.principal<JWTPrincipal>()?.payload?.subject
 
-/** The real client IP (behind Heroku's proxy: the first `X-Forwarded-For` hop), for the audit log. */
-internal fun RoutingContext.clientIp(): String? =
-    call.request.headers["X-Forwarded-For"]?.split(",")?.firstOrNull()?.trim()?.ifBlank { null }
-        ?: call.request.local.remoteHost
+/** The real client IP for the audit log — the same rule as the rate limiter (`config/ClientIp.kt`). */
+internal fun RoutingContext.clientIp(): String? = call.realClientIp()
 
 /** Who is acting, for audit records. */
 internal fun RoutingContext.actor(): Actor =

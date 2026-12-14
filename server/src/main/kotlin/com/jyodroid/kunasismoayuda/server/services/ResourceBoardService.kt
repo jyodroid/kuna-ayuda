@@ -1,5 +1,8 @@
 package com.jyodroid.kunasismoayuda.server.services
 
+import com.jyodroid.kunasismoayuda.server.ai.AnthropicBillingException
+import com.jyodroid.kunasismoayuda.server.ai.AnthropicCallException
+import com.jyodroid.kunasismoayuda.server.ai.AnthropicMissingKeyException
 import com.jyodroid.kunasismoayuda.server.ai.AnthropicClient
 import com.jyodroid.kunasismoayuda.server.ai.ClassifiedPost
 import com.jyodroid.kunasismoayuda.server.ai.ImageInput
@@ -51,7 +54,7 @@ class ResourceBoardService(
         // Bump when the extraction prompt changes, to invalidate the classify_cache (keyed on this).
         // v5: added vision (screenshot) intake + riskFlags to the extraction.
         // v6: contactPhone = a single primary callable number (never two numbers merged).
-        private const val PROMPT_VERSION = "v6"
+        private const val PROMPT_VERSION = "v7" // v7: model → claude-haiku-5-5
         private val random = SecureRandom()
     }
 
@@ -180,13 +183,29 @@ class ResourceBoardService(
         factCheckSource: (ClassifiedPost) -> String,
     ): ClassifyCacheEntry {
         val entry = classifyCache.get(hash) ?: run {
-            // Spend cap checked BEFORE the paid call (a hit cap costs nothing); recorded only AFTER success.
-            usageLimiter.require(UsageLimiter.FEATURE_ANTHROPIC)
-            val classified = classify()
-            usageLimiter.record(UsageLimiter.FEATURE_ANTHROPIC)
+            // Spend cap: RESERVE a unit atomically BEFORE the paid call (a hit cap costs nothing, and
+            // concurrent requests can't all slip under it). The unit is given back only when the call
+            // provably wasn't billed — a non-2xx / transport failure, out of credits, no key — so a bad key
+            // can't burn the budget. Everything else keeps it: success, a billed failure (refusal,
+            // truncation, malformed answer, timeout), an unexpected error, a cancellation.
+            val period = usageLimiter.reserve(UsageLimiter.FEATURE_ANTHROPIC)
+            val classified = try {
+                classify()
+            } catch (e: Throwable) {
+                if (e is AnthropicCallException || e is AnthropicBillingException || e is AnthropicMissingKeyException) {
+                    usageLimiter.release(UsageLimiter.FEATURE_ANTHROPIC, period)
+                }
+                throw e
+            }
 
-            val checked = factCheck.isConfigured && usageLimiter.tryConsume(UsageLimiter.FEATURE_FACTCHECK)
-            val factCheckNote = if (checked) factCheck.searchSummary(factCheckSource(classified), languageFor(country)) else null
+            // Fact-check: also reserve-first. A FAILED search (bad key, Google down) gives its unit back and
+            // is NOT cached as checked — else an outage would burn the cap and leave every post classified
+            // meanwhile permanently without its note.
+            val fcPeriod = if (factCheck.isConfigured) usageLimiter.tryReserve(UsageLimiter.FEATURE_FACTCHECK) else null
+            val outcome = fcPeriod?.let { factCheck.search(factCheckSource(classified), languageFor(country)) }
+            if (outcome?.failed == true) usageLimiter.release(UsageLimiter.FEATURE_FACTCHECK, fcPeriod)
+            val checked = outcome != null && !outcome.failed
+            val factCheckNote = outcome?.note
 
             ClassifyCacheEntry(
                 kind = classified.kind.uppercase().takeIf { it in KINDS } ?: "REQUEST",

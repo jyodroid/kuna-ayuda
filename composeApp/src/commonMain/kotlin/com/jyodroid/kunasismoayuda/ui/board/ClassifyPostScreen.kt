@@ -66,6 +66,7 @@ import com.jyodroid.kunasismoayuda.resources.board_preview_edit
 import com.jyodroid.kunasismoayuda.resources.board_preview_note
 import com.jyodroid.kunasismoayuda.resources.board_preview_sending
 import com.jyodroid.kunasismoayuda.resources.board_preview_title
+import com.jyodroid.kunasismoayuda.resources.classify_beta_notice
 import com.jyodroid.kunasismoayuda.resources.mod_fact_check
 import org.jetbrains.compose.resources.stringResource
 
@@ -85,6 +86,8 @@ fun ClassifyPostScreen(
     onEdit: () -> Unit,
     onKindChange: (PostKind) -> Unit,
     modifier: Modifier = Modifier,
+    /** The selected country has no local moderators yet (`Country.beta`): approval may take longer. */
+    trialCountry: Boolean,
 ) {
     // Text is hoisted to the screen (not inside the input branch) so it survives the analyze → preview
     // → edit round-trip: tapping "Edit" just flips back to the input, with the pasted text intact.
@@ -103,7 +106,7 @@ fun ClassifyPostScreen(
     ) {
         when {
             state.sent -> SentCard()
-            state.preview != null -> PreviewSection(state, onConfirm, onEdit)
+            state.preview != null -> PreviewSection(state, onConfirm, onEdit, trialCountry)
             else -> InputSection(
                 text = text,
                 onTextChange = { text = it },
@@ -235,7 +238,12 @@ private fun InputSection(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PreviewSection(state: ClassifyState, onConfirm: (EditedClassifiedPost) -> Unit, onEdit: () -> Unit) {
+private fun PreviewSection(
+    state: ClassifyState,
+    onConfirm: (EditedClassifiedPost) -> Unit,
+    onEdit: () -> Unit,
+    trialCountry: Boolean,
+) {
     val preview = state.preview ?: return
     val busy = state.isConfirming
 
@@ -369,6 +377,14 @@ private fun PreviewSection(state: ClassifyState, onConfirm: (EditedClassifiedPos
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    // The one step that waits on a moderator: say so where it matters, in a trial country.
+    if (trialCountry) {
+        Text(
+            text = stringResource(Res.string.classify_beta_notice),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth(),

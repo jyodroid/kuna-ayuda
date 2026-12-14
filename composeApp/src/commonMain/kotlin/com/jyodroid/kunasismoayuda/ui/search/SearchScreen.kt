@@ -1,5 +1,7 @@
 package com.jyodroid.kunasismoayuda.ui.search
 
+import androidx.compose.ui.text.style.TextAlign
+import com.jyodroid.kunasismoayuda.ui.CenteredState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,6 +67,8 @@ import kotlin.time.Clock
 import androidx.compose.material3.Icon
 import org.jetbrains.compose.resources.painterResource
 import com.jyodroid.kunasismoayuda.resources.Res
+import com.jyodroid.kunasismoayuda.resources.search_unverified
+import com.jyodroid.kunasismoayuda.ui.CommunityNotice
 import com.jyodroid.kunasismoayuda.resources.ic_add
 import com.jyodroid.kunasismoayuda.resources.board_filter_all
 import com.jyodroid.kunasismoayuda.resources.action_cancel
@@ -130,6 +134,8 @@ fun SearchScreen(
     // straight to the A-salvo list.
     mode: ReunifyMode = ReunifyMode.REPORTS,
     onModeChange: (ReunifyMode) -> Unit = {},
+    /** The selected country has no local moderators yet (`Country.beta`). */
+    trialCountry: Boolean,
 ) {
     var showSafeCompose by remember { mutableStateOf(false) }
     // Photo currently shown full-screen (id + a description for accessibility); null = none.
@@ -172,7 +178,7 @@ fun SearchScreen(
                     onRefresh = onSafeRetry,
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    SafeContent(safeState, onSafeRetry, onSafeDelete)
+                    SafeContent(safeState, onSafeRetry, onSafeDelete, trialCountry)
                 }
                 return@Column
             }
@@ -229,22 +235,25 @@ fun SearchScreen(
                         }
                     }
 
-                    state.error -> Centered {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(stringResource(Res.string.search_error))
-                            Button(onClick = onRetry, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) {
-                                Text(stringResource(Res.string.retry))
-                            }
+                    state.error -> CenteredState(notice = { CommunityNotice(Res.string.search_unverified, trialCountry, Modifier.padding(top = 16.dp), TextAlign.Center) }) {
+                        Text(stringResource(Res.string.search_error), textAlign = TextAlign.Center)
+                        Button(onClick = onRetry, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) {
+                            Text(stringResource(Res.string.retry))
                         }
                     }
 
-                    state.reports.isEmpty() -> Centered { Text(stringResource(Res.string.search_empty)) }
+                    state.reports.isEmpty() -> CenteredState(notice = { CommunityNotice(Res.string.search_unverified, trialCountry, Modifier.padding(top = 16.dp), TextAlign.Center) }) {
+                        Text(stringResource(Res.string.search_empty), textAlign = TextAlign.Center)
+                    }
 
                     else -> LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        item {
+                            CommunityNotice(Res.string.search_unverified, trialCountry)
+                        }
                         items(state.reports, key = { it.id }) { report ->
                             SearchCard(
                                 report = report,
@@ -525,7 +534,12 @@ private fun statusLabel(status: SearchStatus): StringResource = when (status) {
 /** The public "A salvo" list: named community check-ins (name · city · relative time). Read-only for
  *  everyone; a logged-in moderator additionally gets a per-card delete for fake/abusive posts. */
 @Composable
-private fun SafeContent(state: SafeUiState, onRetry: () -> Unit, onDelete: ((Int) -> Unit)? = null) {
+private fun SafeContent(
+    state: SafeUiState,
+    onRetry: () -> Unit,
+    onDelete: ((Int) -> Unit)? = null,
+    trialCountry: Boolean,
+) {
     when {
         state.isLoading -> Centered {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -534,16 +548,16 @@ private fun SafeContent(state: SafeUiState, onRetry: () -> Unit, onDelete: ((Int
             }
         }
 
-        state.error -> Centered {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(Res.string.search_error))
-                Button(onClick = onRetry, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) {
-                    Text(stringResource(Res.string.retry))
-                }
+        state.error -> CenteredState(notice = { CommunityNotice(Res.string.safe_unverified, trialCountry, Modifier.padding(top = 16.dp), TextAlign.Center) }) {
+            Text(stringResource(Res.string.search_error), textAlign = TextAlign.Center)
+            Button(onClick = onRetry, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) {
+                Text(stringResource(Res.string.retry))
             }
         }
 
-        state.checkIns.isEmpty() -> Centered { Text(stringResource(Res.string.safe_empty)) }
+        state.checkIns.isEmpty() -> CenteredState(notice = { CommunityNotice(Res.string.safe_unverified, trialCountry, Modifier.padding(top = 16.dp), TextAlign.Center) }) {
+            Text(stringResource(Res.string.safe_empty), textAlign = TextAlign.Center)
+        }
 
         else -> LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -551,12 +565,7 @@ private fun SafeContent(state: SafeUiState, onRetry: () -> Unit, onDelete: ((Int
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Text(
-                    text = stringResource(Res.string.safe_unverified),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
+                CommunityNotice(Res.string.safe_unverified, trialCountry, Modifier.padding(bottom = 4.dp))
             }
             items(state.checkIns, key = { it.id }) { item ->
                 SafeCard(item, onDelete = onDelete?.let { del -> { del(item.id) } })
@@ -624,11 +633,6 @@ private fun relativeAgoText(ago: TimeAgo): String = when (ago.unit) {
     TimeAgoUnit.DAYS -> stringResource(Res.string.time_days_ago, ago.count)
 }
 
+/** Loading uses the same scrollable, FAB-clear layout as the empty/error states. */
 @Composable
-private fun Centered(content: @Composable () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) { content() }
-}
+private fun Centered(content: @Composable () -> Unit) = CenteredState(status = content)

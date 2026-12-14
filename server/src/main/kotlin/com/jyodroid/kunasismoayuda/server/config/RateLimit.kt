@@ -3,7 +3,7 @@ package com.jyodroid.kunasismoayuda.server.config
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
-import io.ktor.server.plugins.origin
+import io.ktor.server.plugins.forwardedheaders.XForwardedHeaders
 import io.ktor.server.plugins.ratelimit.RateLimit
 import io.ktor.server.plugins.ratelimit.RateLimitName
 import kotlin.time.Duration.Companion.seconds
@@ -16,19 +16,19 @@ val BoardRateLimit = RateLimitName("board")
 val LoginRateLimit = RateLimitName("login")
 
 /**
- * The rate-limit bucket key: the client IP. With [io.ktor.server.plugins.forwardedheaders.XForwardedHeaders]
- * installed (see [configureRateLimit]), `origin.remoteHost` reflects the real client via the proxy's
- * `X-Forwarded-For` (correct on Heroku); with no proxy it's the socket peer. A blank address folds into
- * one shared "unknown" bucket so a missing IP can't dodge the limit by scattering across null keys.
+ * The rate-limit bucket key: the real client IP ([realClientIp] — the `X-Forwarded-For` entry our trusted
+ * proxy appended, see `config/ClientIp.kt`). A blank address folds into one shared "unknown" bucket so a
+ * missing IP can't dodge the limit by scattering across null keys.
  */
-private fun ApplicationCall.clientKey(): String =
-    request.origin.remoteHost.ifBlank { "unknown" }
+private fun ApplicationCall.clientKey(): String = realClientIp() ?: "unknown"
 
 fun Application.configureRateLimit() {
-    // Trust the proxy's X-Forwarded-For so per-IP limiting keys on the real client, not Heroku's router.
-    // Safe here because the app is deployed behind a trusted proxy; without one it degrades to the peer IP.
-    install(io.ktor.server.plugins.forwardedheaders.XForwardedHeaders)
-
+    // Rewrites request.origin's scheme/host/port from X-Forwarded-Proto/-Host/-Port. Ktor's CORS plugin
+    // decides "same origin" from those: without it, behind Heroku's TLS router a same-origin
+    // `Origin: https://host` is compared to `http://host:80` and the console/webapp POSTs get 403.
+    // The client IP does NOT come from here (the plugin reads only the first X-Forwarded-For line) —
+    // [realClientIp] parses the header itself.
+    install(XForwardedHeaders)
     install(RateLimit) {
         // Aid-board / search / photo posting: 5 writes per minute, PER IP.
         register(BoardRateLimit) {

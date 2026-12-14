@@ -13,6 +13,10 @@
     <string name="country_picker_subtitle">Vedrai i terremoti, le zone colpite e i punti di aiuto di quel Paese. Puoi cambiarlo in seguito nel Riepilogo.</string>
     <string name="country_change">Cambia</string>
     <string name="country_suggested">Suggerito</string>
+    <string name="country_beta">In prova</string>
+    <string name="country_beta_picker_hint">«In prova»: in quel Paese non ci sono ancora moderatori locali. Terremoti, incendi e punti di aiuto ufficiali funzionano allo stesso modo.</string>
+    <string name="community_beta_notice">Paese in prova: non ci sono ancora moderatori locali, quindi la rimozione di contenuti falsi o offensivi può richiedere più tempo.</string>
+    <string name="classify_beta_notice">Paese in prova: non ci sono ancora moderatori locali, quindi l\'approvazione del tuo annuncio può richiedere più tempo.</string>
     <string name="country_colombia">Colombia</string>
     <string name="country_indonesia">Indonesia</string>
     <string name="country_spain">Spagna</string>
@@ -146,7 +150,7 @@
     <string name="board_loading">Caricamento annunci…</string>
     <string name="board_error">Impossibile caricare gli annunci.</string>
     <string name="board_empty">Ancora nessun annuncio. Sii il primo a pubblicare.</string>
-    <string name="board_unverified">Annunci della community. Verifica prima di agire e proteggi i tuoi dati personali.</string>
+    <string name="board_unverified">Annunci della comunità, non sempre verificati. Controlla prima di donare denaro o condividere i tuoi dati.</string>
     <string name="board_new">Pubblica</string>
     <string name="board_new_title">Nuovo annuncio</string>
     <string name="board_paste_cta">Incolla un post</string>
@@ -443,6 +447,7 @@
     <string name="search_tab_safe">Al sicuro</string>
     <string name="safe_empty">Ancora nessun avviso di persone al sicuro.</string>
     <string name="safe_unverified">Avvisi della comunità, non verificati.</string>
+    <string name="search_unverified">Segnalazioni della comunità, non verificate. Verifica con chi stai parlando prima di condividere i tuoi dati o dare denaro.</string>
     <string name="safe_rationale">Se le comunicazioni sono lente, fai sapere ai tuoi cari che stai bene. Senza segnale, il tuo avviso viene salvato e inviato automaticamente quando torni online.</string>
     <string name="mod_country_all">Tutti</string>
     <string name="safe_status">Al sicuro</string>

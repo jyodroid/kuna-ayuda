@@ -3,7 +3,7 @@
 # That 64-hex value (the `X-App-Key` / `APP_CLIENT_KEY`) is a DETERRENT that is deliberately baked into
 # every client bundle — the mobile/desktop app binary (core:data ServerConfig), the moderator console
 # (/console), and the public web app (/app). It SHIPS to users and is extractable, so it is NOT a secret
-# (see server `config/AppGate.kt`, which documents this). Real secrets — JWT_SECRET, ANTHROPIC_API_KEY,
+# (see server `config/AppGate.kt`, which documents this). Real secrets — JWT_SECRET, ANTHROPIC_KUNA_API_KEY,
 # FIRMS_MAP_KEY, DB credentials, HEROKU_API_KEY — live only in env vars / CI secrets and must never be
 # committed; those are still scanned by the default ruleset.
 title = "Kuna Ayuda gitleaks config"

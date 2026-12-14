@@ -3,6 +3,7 @@ import { kuna, type SafeCheckIn, type SearchReport } from "../api";
 import { useCountry } from "../state";
 import { useI18n } from "../i18n";
 import { Photo } from "../components/Photo";
+import { CommunityNotice } from "../components/CommunityNotice";
 import { relativeAgo } from "../map/severity";
 
 // Lost & Found (pets + people) + the public "I'm safe" reassurance list. Read-only; last 30 days.
@@ -19,6 +20,11 @@ export function SearchPage() {
         <TabBtn on={tab === "reports"} onClick={() => setTab("reports")} label={t("tab_reports")} />
         <TabBtn on={tab === "safe"} onClick={() => setTab("safe")} label={t("tab_safe")} />
       </div>
+      {tab === "reports" ? (
+        <CommunityNotice unverified="search_unverified" />
+      ) : (
+        <CommunityNotice unverified="safe_unverified" lead="safe_lead" />
+      )}
       {tab === "reports" ? <Reports /> : <Safe />}
     </div>
   );
@@ -133,7 +139,7 @@ function Reports() {
           ))}
         </ul>
       )}
-      <p className="mt-4 text-center text-xs text-neutral-400">{t("window_30d")}</p>
+      <p className="mt-4 text-center text-xs text-neutral-500">{t("window_30d")}</p>
     </>
   );
 }
@@ -163,7 +169,6 @@ function Safe() {
 
   return (
     <>
-      <p className="mb-3 rounded-md bg-primary-muted px-3 py-2 text-sm text-primary">{t("safe_lead")}</p>
       {loading ? (
         <p className="p-4 text-sm text-neutral-500" aria-live="polite">{t("loading")}</p>
       ) : error ? (
@@ -187,7 +192,7 @@ function Safe() {
           ))}
         </ul>
       )}
-      <p className="mt-4 text-center text-xs text-neutral-400">{t("window_30d")}</p>
+      <p className="mt-4 text-center text-xs text-neutral-500">{t("window_30d")}</p>
     </>
   );
 }

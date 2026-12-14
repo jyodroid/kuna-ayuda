@@ -49,6 +49,20 @@ const DICT = {
     en: "Couldn't use your location. Showing the country.",
   },
   loading: { es: "Cargando…", en: "Loading…" },
+  country_beta: { es: "En prueba", en: "Trial" },
+  community_beta_notice: {
+    es: "País en prueba: aún no hay moderadores locales, así que retirar contenido falso o abusivo puede tardar más.",
+    en: "Trial country: there are no local moderators yet, so removing false or abusive content may take longer.",
+  },
+  board_unverified: {
+    es: "Publicaciones de la comunidad, no siempre verificadas. Confirma antes de donar dinero o compartir tus datos.",
+    en: "Community posts, not always verified. Confirm before donating money or sharing your data.",
+  },
+  search_unverified: {
+    es: "Reportes de la comunidad, sin verificar. Confirma con quién hablas antes de compartir tus datos o entregar dinero.",
+    en: "Community reports, unverified. Confirm who you’re dealing with before sharing your data or handing over money.",
+  },
+  safe_unverified: { es: "Avisos de la comunidad, sin verificar.", en: "Community check-ins, unverified." },
   load_error: { es: "No se pudo cargar. Reintentar.", en: "Couldn't load. Retry." },
   retry: { es: "Reintentar", en: "Retry" },
   empty: { es: "Sin resultados por ahora.", en: "Nothing to show yet." },

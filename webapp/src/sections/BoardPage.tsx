@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { kuna, type BoardPost } from "../api";
 import { useCountry } from "../state";
+import { CommunityNotice } from "../components/CommunityNotice";
 import { useI18n, type MsgKey } from "../i18n";
 
 // Mutual-aid board (read-only): community requests/offers of resources. ACTIVE only, last 30 days.
@@ -49,6 +50,7 @@ export function BoardPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-4">
+      <CommunityNotice unverified="board_unverified" />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Chip label={t("filter_all")} on={kind === null} onClick={() => setKind(null)} />
         <Chip label={t("kind_request")} on={kind === "REQUEST"} onClick={() => setKind("REQUEST")} />
@@ -77,7 +79,7 @@ export function BoardPage() {
         </ul>
       )}
 
-      <p className="mt-4 text-center text-xs text-neutral-400">{t("window_30d")}</p>
+      <p className="mt-4 text-center text-xs text-neutral-500">{t("window_30d")}</p>
     </div>
   );
 }

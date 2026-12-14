@@ -9,9 +9,11 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.ContentType
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 
@@ -27,7 +29,106 @@ class FirmsSourceTest {
                 headers = headersOf(HttpHeaders.ContentType, ContentType.Text.CSV.toString()),
             )
         }
-        return FirmsSource(HttpClient(engine), mapKey = "test-key")
+        return FirmsSource(HttpClient(engine), mapKey = "test-key", sensors = listOf("VIIRS_NOAA20_NRT"))
+    }
+
+    @Test
+    fun defaults_skip_the_retired_snpp_sensor() {
+        // S-NPP NRT stopped publishing 2026-11-02; querying it alone emptied the feed silently.
+        assertTrue("VIIRS_SNPP_NRT" !in FirmsSource.DEFAULT_SENSORS)
+        assertEquals(FirmsSource.DEFAULT_SENSORS, FirmsSource.sensorsFromEnv(null))
+        assertEquals(FirmsSource.DEFAULT_SENSORS, FirmsSource.sensorsFromEnv(" , "))
+        assertEquals(listOf("MODIS_NRT", "VIIRS_NOAA21_NRT"), FirmsSource.sensorsFromEnv("MODIS_NRT, VIIRS_NOAA21_NRT"))
+    }
+
+    @Test
+    fun merges_every_sensor_and_records_per_sensor_status() = runBlocking {
+        val engine = MockEngine { request ->
+            val body = if ("NOAA20" in request.url.encodedPath) {
+                "latitude,longitude,acq_date,acq_time,frp\n3.0,-74.0,2026-12-13,0830,10.0"
+            } else {
+                "Invalid MAP_KEY."
+            }
+            respond(body, HttpStatusCode.OK)
+        }
+        val source = FirmsSource(HttpClient(engine), mapKey = "k", sensors = listOf("VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT"))
+        val fires = source.recentFires(bbox)
+        assertEquals(1, fires.size)
+        assertEquals("FIRMS (VIIRS_NOAA20_NRT)", fires.single().source)
+        val status = source.lastStatus.associateBy { it.sensor }
+        assertEquals(1, status.getValue("VIIRS_NOAA20_NRT").rows)
+        assertNull(status.getValue("VIIRS_NOAA20_NRT").error)
+        assertEquals(0, status.getValue("VIIRS_NOAA21_NRT").rows)
+        assertTrue(status.getValue("VIIRS_NOAA21_NRT").error!!.startsWith("non-CSV"))
+    }
+
+    @Test
+    fun error_text_never_carries_the_map_key() = runBlocking {
+        // An error page that echoes the request path must not put the key into logs or the admin status.
+        val engine = MockEngine { request ->
+            if ("NOAA20" in request.url.encodedPath) {
+                respond("Not found: ${request.url.encodedPath}", HttpStatusCode.OK)
+            } else {
+                respond("<html>/api/area/csv/secret-key-123/ forbidden</html>", HttpStatusCode.Forbidden)
+            }
+        }
+        val source = FirmsSource(HttpClient(engine), mapKey = "secret-key-123", sensors = listOf("VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT"))
+        // Every sensor failed → an outage, so it throws (and the message must not carry the key either).
+        val outage = assertThrows<FireSourceUnavailableException> { runBlocking { source.recentFires(bbox) } }
+        assertFalse("secret-key-123" in outage.message!!)
+        val errors = source.lastStatus.mapNotNull { it.error }
+        assertEquals(2, errors.size)
+        errors.forEach { assertFalse("secret-key-123" in it, it) }
+        assertTrue(errors.any { it == "HTTP 403" })
+    }
+
+    @Test
+    fun warns_about_a_sensor_that_stays_empty_while_another_sees_fires() = runBlocking {
+        // The S-NPP failure mode: a valid header-only CSV, no error, while a sibling sensor sees fires.
+        val engine = MockEngine { request ->
+            val body = if ("NOAA20" in request.url.encodedPath) {
+                "latitude,longitude,acq_date,acq_time,frp\n3.0,-74.0,2026-12-13,0830,10.0"
+            } else {
+                "latitude,longitude,acq_date,acq_time,frp"
+            }
+            respond(body, HttpStatusCode.OK)
+        }
+        val source = FirmsSource(HttpClient(engine), mapKey = "k", sensors = listOf("VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT"))
+        repeat(FirmsSource.SILENT_FETCHES_WARN) { source.recentFires(bbox) }
+        val status = source.lastStatus.associateBy { it.sensor }
+        assertEquals(FirmsSource.SILENT_FETCHES_WARN, status.getValue("VIIRS_NOAA21_NRT").silentFetches)
+        assertEquals(0, status.getValue("VIIRS_NOAA20_NRT").silentFetches)
+    }
+
+    @Test
+    fun an_area_with_no_fires_anywhere_is_not_a_silent_sensor() = runBlocking {
+        val engine = MockEngine { respond("latitude,longitude,acq_date,acq_time,frp", HttpStatusCode.OK) }
+        val source = FirmsSource(HttpClient(engine), mapKey = "k", sensors = listOf("VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT"))
+        repeat(10) { assertTrue(source.recentFires(bbox).isEmpty()) } // empty, but NOT an outage
+        assertTrue(source.lastStatus.all { it.silentFetches == 0 && it.error == null })
+    }
+
+    @Test
+    fun tracks_when_each_sensor_last_returned_detections() = runBlocking {
+        // A dark sensor answers a valid header-only CSV: rows=0, error=null. lastNonEmptyAtMillis is what
+        // tells it apart from "no fires here right now".
+        var clock = 1_000L
+        val engine = MockEngine { request ->
+            val body = if ("NOAA20" in request.url.encodedPath) {
+                "latitude,longitude,acq_date,acq_time,frp\n3.0,-74.0,2026-12-13,0830,10.0"
+            } else {
+                "latitude,longitude,acq_date,acq_time,frp"
+            }
+            respond(body, HttpStatusCode.OK)
+        }
+        val source = FirmsSource(
+            HttpClient(engine), mapKey = "k", sensors = listOf("VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT"), now = { clock },
+        )
+        source.recentFires(bbox)
+        val status = source.lastStatus.associateBy { it.sensor }
+        assertEquals(1_000L, status.getValue("VIIRS_NOAA20_NRT").lastNonEmptyAtMillis)
+        assertNull(status.getValue("VIIRS_NOAA21_NRT").lastNonEmptyAtMillis)
+        assertNull(status.getValue("VIIRS_NOAA21_NRT").error)
     }
 
     @Test
@@ -94,16 +195,18 @@ class FirmsSourceTest {
     }
 
     @Test
-    fun returns_empty_on_a_non_csv_quota_message() = runBlocking {
-        // FIRMS returns a plain-text error/quota notice (no CSV header) instead of rows.
+    fun a_quota_message_from_every_sensor_is_an_outage() {
+        // FIRMS returns a plain-text error/quota notice (no CSV header) instead of rows: that's a failure,
+        // not "no fires", so it throws and FireService falls back + caches it only briefly.
         val body = "Invalid MAP_KEY or you have exceeded your transaction limit."
-        assertTrue(sourceReturning(body).recentFires(bbox).isEmpty())
+        val e = assertThrows<FireSourceUnavailableException> { runBlocking { sourceReturning(body).recentFires(bbox) } }
+        assertTrue("non-CSV" in e.message!!)
     }
 
     @Test
-    fun returns_empty_when_the_request_fails() = runBlocking {
+    fun a_failed_request_from_every_sensor_is_an_outage() {
         val source = sourceReturning("boom", status = HttpStatusCode.InternalServerError)
-        // A non-2xx still yields a body; the header guard rejects it as non-CSV → empty, no throw.
-        assertTrue(source.recentFires(bbox).isEmpty())
+        val e = assertThrows<FireSourceUnavailableException> { runBlocking { source.recentFires(bbox) } }
+        assertTrue("HTTP 500" in e.message!!)
     }
 }

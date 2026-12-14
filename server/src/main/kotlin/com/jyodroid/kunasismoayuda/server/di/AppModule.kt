@@ -55,10 +55,10 @@ val networkModule = module {
     single {
         AnthropicClient(
             http = get(),
-            apiKey = System.getenv("ANTHROPIC_API_KEY"),
-            // Cheap default for short structured extraction; override with ANTHROPIC_MODEL (e.g. an Opus
-            // model) if you want higher-quality classification at higher cost.
-            model = System.getenv("ANTHROPIC_MODEL")?.takeIf { it.isNotBlank() } ?: "claude-haiku-4-5-20251001",
+            apiKey = System.getenv("ANTHROPIC_KUNA_API_KEY"),
+            // Cheap default for short structured extraction; override with ANTHROPIC_MODEL (e.g.
+            // claude-sonnet-5-5) if you want higher-quality classification at higher cost.
+            model = System.getenv("ANTHROPIC_MODEL")?.takeIf { it.isNotBlank() } ?: AnthropicClient.DEFAULT_MODEL,
         )
     }
     single { FactCheckClient(http = get(), apiKey = System.getenv("FACT_CHECK_API_KEY")) }
@@ -67,7 +67,14 @@ val networkModule = module {
 val upstreamModule = module {
     single<QuakeSource>(named("primary")) { SgcSource(get()) }
     single<QuakeSource>(named("fallback")) { UsgsSource(get()) }
-    single<FireSource>(named("firePrimary")) { FirmsSource(get(), System.getenv("FIRMS_MAP_KEY")) }
+    single {
+        FirmsSource(
+            client = get(),
+            mapKey = System.getenv("FIRMS_MAP_KEY"),
+            sensors = FirmsSource.sensorsFromEnv(System.getenv("FIRMS_SENSORS")),
+        )
+    }
+    single<FireSource>(named("firePrimary")) { get<FirmsSource>() }
     single<FireSource>(named("fireFallback")) { GdacsFireSource(get()) }
     single { GdacsSource(get()) }
     single { ReliefWebSource(get()) }
@@ -98,6 +105,7 @@ val serviceModule = module {
         FireService(
             primary = get(named("firePrimary")),
             fallback = get(named("fireFallback")),
+            firms = get(),
         )
     }
     single { ShelterService(get()) }

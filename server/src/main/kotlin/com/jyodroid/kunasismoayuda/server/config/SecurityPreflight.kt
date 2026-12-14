@@ -45,6 +45,14 @@ fun Application.configureSecurityPreflight() {
             warnings += "ADMIN_PASSWORD is short (<$MIN_ADMIN_PASSWORD_LENGTH chars) — use a strong moderator password."
     }
 
+    // Personally-funded project: a paid key without a monthly cap means an unbounded bill.
+    if (!System.getenv("ANTHROPIC_KUNA_API_KEY").isNullOrBlank() && System.getenv("ANTHROPIC_MONTHLY_LIMIT").isNullOrBlank()) {
+        warnings += "ANTHROPIC_KUNA_API_KEY is set but ANTHROPIC_MONTHLY_LIMIT is unset — AI classification has NO spend cap."
+    }
+    if (!System.getenv("FACT_CHECK_API_KEY").isNullOrBlank() && System.getenv("FACTCHECK_MONTHLY_LIMIT").isNullOrBlank()) {
+        warnings += "FACT_CHECK_API_KEY is set but FACTCHECK_MONTHLY_LIMIT is unset — fact-checking has NO quota cap."
+    }
+
     warnings.forEach { log.warn("[security] $it") }
 
     if (fatal.isNotEmpty()) {

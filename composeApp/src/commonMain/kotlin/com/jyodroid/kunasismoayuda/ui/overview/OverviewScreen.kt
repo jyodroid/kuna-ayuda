@@ -53,6 +53,7 @@ import com.jyodroid.kunasismoayuda.core.domain.util.TimeAgoUnit
 import com.jyodroid.kunasismoayuda.core.domain.util.isToday
 import com.jyodroid.kunasismoayuda.core.domain.util.relativeAgo
 import com.jyodroid.kunasismoayuda.resources.Res
+import com.jyodroid.kunasismoayuda.resources.country_beta
 import com.jyodroid.kunasismoayuda.resources.country_change
 import com.jyodroid.kunasismoayuda.resources.country_colombia
 import com.jyodroid.kunasismoayuda.resources.country_indonesia
@@ -344,14 +345,28 @@ private fun CountrySelector(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // weight(fill=false): the country side takes what it needs but never squeezes "Cambiar" off
+            // the card at large font scales; the trial label sits under the name instead of beside it.
+            Row(
+                modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(current.flag, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.width(12.dp))
-                Text(
-                    stringResource(current.labelRes()),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                Column {
+                    Text(
+                        stringResource(current.labelRes()),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (current.beta) {
+                        Text(
+                            stringResource(Res.string.country_beta),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
             Text(
                 stringResource(Res.string.country_change),
@@ -362,7 +377,20 @@ private fun CountrySelector(
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             Country.entries.forEach { c ->
                 DropdownMenuItem(
-                    text = { Text("${c.flag}  ${stringResource(c.labelRes())}") },
+                    // Trial label UNDER the name (as on the card): side by side, a 280dp-wide menu at
+                    // 200% font would break it mid-word.
+                    text = {
+                        Column {
+                            Text("${c.flag}  ${stringResource(c.labelRes())}")
+                            if (c.beta) {
+                                Text(
+                                    stringResource(Res.string.country_beta),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    },
                     onClick = {
                         expanded = false
                         onChange(c)

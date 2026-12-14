@@ -15,6 +15,23 @@ class CountryDataTest {
     }
 
     @Test
+    fun only_colombia_is_out_of_trial() {
+        // Colombia is the focus country (local moderators); every other country is a trial country.
+        // Update this deliberately when a country gets moderators.
+        assertEquals(setOf(Country.COLOMBIA), Country.entries.filterNot { it.beta }.toSet())
+    }
+
+    @Test
+    fun picker_lists_colombia_first_then_the_suggestion_without_duplicates() {
+        assertEquals(
+            listOf(Country.COLOMBIA, Country.ITALY, Country.INDONESIA, Country.SPAIN, Country.PERU),
+            Country.pickerOrder(Country.ITALY),
+        )
+        assertEquals(Country.entries.toList(), Country.pickerOrder(Country.COLOMBIA))
+        assertEquals(Country.entries.toList(), Country.pickerOrder(null))
+    }
+
+    @Test
     fun general_emergency_numbers_are_correct_per_country() {
         assertEquals("123", CountryEmergency.generalNumber(Country.COLOMBIA))
         assertEquals("112", CountryEmergency.generalNumber(Country.INDONESIA))
