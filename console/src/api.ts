@@ -57,7 +57,8 @@ export async function api<T>(path: string, opts: Options = {}): Promise<T> {
     let message = `Error ${res.status}`;
     try {
       const j = await res.json();
-      message = j?.message ?? j?.error ?? message;
+      // The server answers { error: { code, message } }.
+      message = j?.error?.message ?? j?.message ?? (typeof j?.error === "string" ? j.error : message);
     } catch {
       /* ignore */
     }
@@ -207,6 +208,11 @@ export const search = {
 export const shelters = {
   list: (country: string) => api<Shelter[]>(`/api/shelters?country=${country}`),
   remove: (id: number) => api<void>(`/api/shelters/${id}`, { method: "DELETE" }),
+};
+
+export const alerts = {
+  /** Super-admin: a labelled test quake alert to the `quake_test` topic (only debug app builds get it). */
+  sendTest: () => api<{ sent: boolean }>("/api/alerts/test", { method: "POST" }),
 };
 
 export const sos = {

@@ -28,6 +28,16 @@ landing/dist/
 .env
 *.local
 
+# Firebase/GCP service-account keys (FCM_SERVICE_ACCOUNT) — Heroku env only, never in the repo.
+*firebase-adminsdk*.json
+*service-account*.json
+*serviceAccount*.json
+# Apple push key (APNs .p8, uploaded to Firebase only) and other Apple signing material.
+*.p8
+AuthKey_*.p8
+*.p12
+*.mobileprovision
+
 # Android release signing — the upload keystore and its passwords must NEVER be committed.
 keystore.properties
 *.jks

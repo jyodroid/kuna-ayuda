@@ -1,6 +1,7 @@
 package com.jyodroid.kunasismoayuda.server.error
 
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.plugins.BadRequestException
 import kotlinx.serialization.Serializable
 
 enum class ErrorCode {
@@ -34,14 +35,22 @@ fun appError(
     expected: Boolean = false,
 ): AppException = AppException(code, message, status, details, expected)
 
+/**
+ * An exception the code didn't expect becomes a generic 500. Its own message (which can name a table, a
+ * file, a library's internals) only reaches the log — the caller gets [GENERIC_MESSAGE] and the trace id.
+ */
 fun Throwable.toAppException(): AppException = when (this) {
     is AppException -> this
+    // An unreadable body (bad JSON, wrong types): the caller's fault, without echoing the parser's text.
+    is BadRequestException -> AppException(ErrorCode.VALIDATION, "Malformed request", HttpStatusCode.BadRequest)
     else -> AppException(
         code = ErrorCode.INTERNAL,
-        message = message ?: "Unexpected error",
+        message = GENERIC_MESSAGE,
         status = HttpStatusCode.InternalServerError,
     )
 }
+
+const val GENERIC_MESSAGE = "Unexpected error"
 
 @Serializable
 data class ErrorResponse(val error: ErrorBody) {

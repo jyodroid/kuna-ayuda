@@ -153,7 +153,7 @@ private fun PickerBadge(text: String) {
     }
 }
 
-private fun Country.labelRes(): StringResource = when (this) {
+internal fun Country.labelRes(): StringResource = when (this) {
     Country.COLOMBIA -> Res.string.country_colombia
     Country.INDONESIA -> Res.string.country_indonesia
     Country.SPAIN -> Res.string.country_spain

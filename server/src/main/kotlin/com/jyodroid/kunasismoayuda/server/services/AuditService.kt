@@ -93,6 +93,9 @@ class AuditService(
     fun adminEvent(actor: Actor, action: String, adminId: Int?, note: String? = null) =
         record(actor, action, AuditEntity.ADMIN, adminId?.toString(), afterJson = note)
 
+    fun alertTestSent(actor: Actor) =
+        record(actor, AuditAction.ALERT_TEST, AuditEntity.ALERT, QuakeAlertTester.TEST_TOPIC)
+
     fun login(email: String, role: String, ip: String?, success: Boolean) =
         record(Actor(email, role, ip), if (success) AuditAction.LOGIN_SUCCESS else AuditAction.LOGIN_FAILURE, AuditEntity.SESSION, null)
 

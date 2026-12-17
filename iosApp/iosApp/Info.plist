@@ -20,6 +20,12 @@
 	<string>Kuna Ayuda accede a tus fotos para adjuntar una imagen a un reporte de búsqueda. / Kuna Ayuda accesses your photos to attach an image to a search report.</string>
 	<!-- App only uses standard OS-provided HTTPS/TLS (exempt encryption); declares this so App
 	     Store Connect skips the export-compliance prompt on every upload. -->
+	<!-- Quake alerts (Firebase Messaging): no FCM token until the user turns alerts on, and the APNs token
+	     and notification taps are handed over by AppDelegate (PushBridge.swift), not by swizzling. -->
+	<key>FirebaseMessagingAutoInitEnabled</key>
+	<false/>
+	<key>FirebaseAppDelegateProxyEnabled</key>
+	<false/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

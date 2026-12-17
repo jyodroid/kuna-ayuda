@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ backup and device-to-device transfer. Everything is kept EXCEPT the quake-alert state:
+  its FCM topic subscription belongs to this install's token, which a new phone doesn't have. Restored,
+  it would say "alerts on" while the phone is subscribed to nothing. Left out, alerts start off and the
+  user turns them on again (which subscribes for real). The alert inbox is per-device too.
+  Keep in step with backup_rules.xml (Android 11 and older).
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="quake_alerts.json" />
+        <exclude domain="file" path="quake_alert_inbox.json" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="quake_alerts.json" />
+        <exclude domain="file" path="quake_alert_inbox.json" />
+    </device-transfer>
+</data-extraction-rules>

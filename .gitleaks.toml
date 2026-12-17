@@ -15,9 +15,19 @@ useDefault = true
 description = "Public app-only key (X-App-Key) — a client-side deterrent, not a secret; see config/AppGate.kt."
 regexes = [
   '''b7e2d40915a86c3f0e1d7942bc63f58a2049e1cd76b8340af5921e6d0c8b47f3''',
+  # The Firebase API key in composeApp/google-services.json (see below). Only this exact value.
+  '''AIzaSyBx_HwTpJdQTH3_psYrcZIDoPZTXW7TEhE''',
+  # The iOS app's Firebase API key in iosApp/iosApp/GoogleService-Info.plist (same reasoning). Exact value.
+  '''AIzaSyA5GQLz6YLaQ3Q3HsAAw3jdk8332sXuQmQ''',
 ]
 # Built Vite bundles are generated artifacts committed for the Node-less Heroku deploy; the same public
 # key is minified into them. Ignore the generated dirs (source is scanned normally).
+#
+# Firebase's Android config holds the project's Firebase API key, which Google documents as an
+# identifier that ships in every app binary, not a secret (restrict it to the app + FCM APIs in the GCP
+# console). It is allowlisted by its exact VALUE above, not by the file's path: every other rule still
+# scans google-services.json, so a service-account JSON (FCM_SERVICE_ACCOUNT, a real secret that lives
+# only in the Heroku env) saved over it or anywhere else is still caught.
 paths = [
-  '''server/src/main/resources/(web|console|app)/.*''',
+  '''^server/src/main/resources/(web|console|app)/.*''',
 ]

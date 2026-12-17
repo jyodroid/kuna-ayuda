@@ -39,6 +39,8 @@ fun QuakeDetailScreen(
     affectedRegions: List<AffectedRegion>,
     modifier: Modifier = Modifier,
     aftershocks: List<Quake> = emptyList(),
+    // Shown for a quake from the last 24 h, and always when opened from a quake alert (App decides).
+    whatToDoNow: WhatToDoNowActions? = null,
 ) {
     Column(
         modifier = modifier
@@ -47,6 +49,8 @@ fun QuakeDetailScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        whatToDoNow?.let { WhatToDoNowCard(it) }
+
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),

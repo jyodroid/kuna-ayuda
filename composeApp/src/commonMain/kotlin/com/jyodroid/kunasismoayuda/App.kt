@@ -26,6 +26,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +37,7 @@ import com.jyodroid.kunasismoayuda.core.domain.model.Country
 import com.jyodroid.kunasismoayuda.core.domain.model.CountryEmergency
 import com.jyodroid.kunasismoayuda.core.domain.model.Quake
 import com.jyodroid.kunasismoayuda.core.domain.util.Geo
+import com.jyodroid.kunasismoayuda.core.domain.util.isToday
 import com.jyodroid.kunasismoayuda.core.domain.util.mostRecentQuake
 import kotlin.time.Clock
 import com.jyodroid.kunasismoayuda.core.location.Coordinates
@@ -52,6 +55,7 @@ import com.jyodroid.kunasismoayuda.feature.map.DisasterMap
 import com.jyodroid.kunasismoayuda.feature.map.MapMarker
 import com.jyodroid.kunasismoayuda.feature.map.MarkerKind
 import com.jyodroid.kunasismoayuda.resources.Res
+import com.jyodroid.kunasismoayuda.resources.alerts_title
 import com.jyodroid.kunasismoayuda.resources.ic_aid
 import com.jyodroid.kunasismoayuda.resources.ic_back
 import com.jyodroid.kunasismoayuda.resources.ic_guide
@@ -104,7 +108,13 @@ import com.jyodroid.kunasismoayuda.ui.fires.FireDetailScreen
 import com.jyodroid.kunasismoayuda.ui.fires.FiresListScreen
 import com.jyodroid.kunasismoayuda.ui.fires.FiresViewModel
 import com.jyodroid.kunasismoayuda.ui.overview.OverviewScreen
+import com.jyodroid.kunasismoayuda.ui.alerts.QuakeAlertDeepLink
+import com.jyodroid.kunasismoayuda.ui.platform.rememberNotificationPermission
+import com.jyodroid.kunasismoayuda.ui.platform.rememberNotificationsGranted
+import com.jyodroid.kunasismoayuda.ui.alerts.QuakeAlertSettingsScreen
+import com.jyodroid.kunasismoayuda.ui.alerts.QuakeAlertSettingsViewModel
 import com.jyodroid.kunasismoayuda.ui.quakes.QuakeDetailScreen
+import com.jyodroid.kunasismoayuda.ui.quakes.WhatToDoNowActions
 import com.jyodroid.kunasismoayuda.ui.quakes.QuakesViewModel
 import com.jyodroid.kunasismoayuda.ui.search.ReunifyMode
 import com.jyodroid.kunasismoayuda.ui.search.SearchCreateScreen
@@ -153,6 +163,7 @@ private const val ROUTE_SOS_RESPONDER = "sos_responder"
 private const val ROUTE_SHELTER_CREATE = "shelter_create"
 private const val ROUTE_SEARCH = "search"
 private const val ROUTE_SEARCH_CREATE = "search_create"
+private const val ROUTE_QUAKE_ALERTS = "quake_alerts"
 
 private data class TopTab(
     val route: String,
@@ -230,6 +241,8 @@ private fun AppContent(
     val beaconState by sosViewModel.beaconState.collectAsStateWithLifecycle()
     val authViewModel: AuthViewModel = koinViewModel()
     val session by authViewModel.session.collectAsStateWithLifecycle()
+    val alertsViewModel: QuakeAlertSettingsViewModel = koinViewModel()
+    val alertsState by alertsViewModel.state.collectAsStateWithLifecycle()
 
     // Whenever the selected country changes, reload every country-scoped feed (quakes + affected
     // regions, shelters, aid board). Keyed on `country`, so it fires exactly once per selection.
@@ -241,6 +254,8 @@ private fun AppContent(
         searchViewModel.setCountry(country)
         safeViewModel.setCountry(country)
         sosViewModel.setCountry(country.code)
+        // Re-checks the alert area + topic (also covers a moved device or a country switch).
+        alertsViewModel.setCountry(country)
     }
 
     // The headline quake is the STRONGEST event within the last ~month (not the impact-ranked first):
@@ -273,8 +288,11 @@ private fun AppContent(
     val lastUpdatedMillis = remember(state.quakes, firesState.fires) {
         Clock.System.now().toEpochMilliseconds()
     }
-    // The quake whose detail is open — set from whichever bubble was tapped; falls back to the headline.
-    var selectedQuake by remember { mutableStateOf<Quake?>(null) }
+    // The quake whose detail is open — set from whichever bubble was tapped (or a quake alert); falls back
+    // to the headline. Saveable, so a rotation or theme change keeps showing the same quake.
+    var selectedQuake by rememberSaveable(stateSaver = QuakeSaver) { mutableStateOf<Quake?>(null) }
+    // The open detail came from a tapped quake alert: it leads with "Qué hacer ahora" however old it is.
+    var detailFromAlert by rememberSaveable { mutableStateOf(false) }
 
     // Wildfire vertical (second hazard): the worst active fire + the places near any fire, derived the
     // same way quakes are. Keyed on the fire feed so both recompute exactly when it changes.
@@ -288,6 +306,26 @@ private fun AppContent(
     // Which Búsqueda sub-tab is active — hoisted so the Overview "Estoy a salvo" shortcut can open the
     // A-salvo list directly. Also remembers the last sub-tab across tab switches.
     var searchMode by remember { mutableStateOf(ReunifyMode.REPORTS) }
+    // Set when "Qué hacer después de un sismo" opens the Guide, so it lands on the Tips tab.
+    var guideOpenTips by remember { mutableStateOf(false) }
+    // Set by "Centros de ayuda cercanos": the Map locates the user even if it was already opened before.
+    var locateOnMapOpen by remember { mutableStateOf(false) }
+    // A recent quake's detail leads with "Qué hacer ahora" (as does a tapped quake alert).
+    val whatToDoNow = WhatToDoNowActions(
+        onSafe = {
+            searchMode = ReunifyMode.SAFE
+            navController.navigateTop(ROUTE_SEARCH)
+        },
+        // The Map is the location-first "Centros de ayuda": it finds the user and shows the nearest.
+        onNearestHelp = {
+            locateOnMapOpen = true
+            navController.navigateTop(ROUTE_MAP)
+        },
+        onAfterTips = {
+            guideOpenTips = true
+            navController.navigateTop(ROUTE_GUIDE)
+        },
+    )
 
     // The map is help-points only — official aid centers coloured by type. The quake itself is
     // never drawn here; all quake/réplica detail lives in the Overview bubble.
@@ -390,6 +428,18 @@ private fun AppContent(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
+    // A tapped quake alert (Android notification → MainActivity → QuakeAlertDeepLink): open that quake's
+    // detail, which leads with "Qué hacer ahora". Waits until the nav graph has a back stack entry.
+    val pendingAlert by QuakeAlertDeepLink.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingAlert, backStackEntry != null) {
+        val q = pendingAlert ?: return@LaunchedEffect
+        if (backStackEntry == null) return@LaunchedEffect
+        QuakeAlertDeepLink.consume()
+        selectedQuake = q
+        detailFromAlert = true
+        navController.navigate(ROUTE_QUAKE_DETAIL) { launchSingleTop = true }
+    }
+
     val titleRes = when (currentRoute) {
         ROUTE_MAP -> Res.string.map_title
         ROUTE_BOARD -> Res.string.board_title
@@ -405,6 +455,7 @@ private fun AppContent(
         ROUTE_SEARCH -> Res.string.search_title
         ROUTE_SEARCH_CREATE -> Res.string.search_new_title
         ROUTE_QUAKE_DETAIL -> Res.string.detail_title
+        ROUTE_QUAKE_ALERTS -> Res.string.alerts_title
         ROUTE_FIRES -> Res.string.fires_title
         ROUTE_FIRE_DETAIL -> Res.string.fire_detail_title
         else -> Res.string.tab_overview
@@ -513,10 +564,12 @@ private fun AppContent(
                     },
                     onQuakeTap = {
                         selectedQuake = featuredQuake
+                        detailFromAlert = false
                         navController.navigate(ROUTE_QUAKE_DETAIL)
                     },
                     onRecentQuakeTap = {
                         selectedQuake = recentQuake
+                        detailFromAlert = false
                         navController.navigate(ROUTE_QUAKE_DETAIL)
                     },
                     onFireTap = { navController.navigate(ROUTE_FIRES) },
@@ -540,6 +593,7 @@ private fun AppContent(
                         quake = q,
                         affectedRegions = viewModel.affectedRegions(q),
                         aftershocks = viewModel.aftershocks(q),
+                        whatToDoNow = whatToDoNow.takeIf { detailFromAlert || isToday(nowMillis, q.timeMillis) },
                     )
                 }
             }
@@ -567,8 +621,9 @@ private fun AppContent(
                 // (nearest help centers, camera on the user); deny → the country fallback view. Guarded so
                 // it prompts at most once per app session.
                 LaunchedEffect(Unit) {
-                    if (!mapLocateAttempted) {
+                    if (!mapLocateAttempted || locateOnMapOpen) {
                         mapLocateAttempted = true
+                        locateOnMapOpen = false
                         requestNearMe()
                     }
                 }
@@ -713,11 +768,32 @@ private fun AppContent(
                 )
             }
             composable(ROUTE_GUIDE) {
+                val notificationsGranted by rememberNotificationsGranted(rememberNotificationPermission { })
                 GuideScreen(
                     country = country,
                     onModeration = { navController.navigate(ROUTE_MODERATION) },
                     // Same "is a hazard active" predicate as the Overview StatusHeader.
                     hazardActive = featuredQuake != null || recentQuake != null || rankedFires.isNotEmpty(),
+                    openTips = guideOpenTips,
+                    // One-shot: cleared once the Tips tab is showing, so a later visit opens on Channels.
+                    onTipsOpened = { guideOpenTips = false },
+                    onQuakeAlerts = { navController.navigate(ROUTE_QUAKE_ALERTS) }.takeIf { alertsState.supported },
+                    alertsPaused = alertsState.settings.enabled && alertsState.supported && !notificationsGranted,
+                )
+            }
+            composable(ROUTE_QUAKE_ALERTS) {
+                QuakeAlertSettingsScreen(
+                    state = alertsState,
+                    country = country,
+                    showSystemAlertsTip = getPlatform().name.startsWith("Android"),
+                    onEnable = alertsViewModel::setEnabled,
+                    onPermissionDenied = alertsViewModel::onPermissionDenied,
+                    onPermissionGranted = alertsViewModel::onPermissionGranted,
+                    onDistance = alertsViewModel::setDistance,
+                    onIntensity = alertsViewModel::setIntensity,
+                    onUseDeviceLocation = alertsViewModel::useDeviceLocation,
+                    onChooseCity = alertsViewModel::chooseCity,
+                    onReset = alertsViewModel::resetToRecommended,
                 )
             }
             composable(ROUTE_MODERATION) {
@@ -876,3 +952,27 @@ private fun androidx.navigation.NavController.navigateTop(route: String) {
         restoreState = true
     }
 }
+
+/** Saves the open quake across Activity re-creation (it may be an alert's quake, not in the feed). */
+private val QuakeSaver = listSaver<Quake?, Any?>(
+    save = { q ->
+        if (q == null) emptyList() else listOf(q.id, q.timeMillis, q.magnitude, q.depthKm, q.latitude, q.longitude, q.place, q.source, q.url)
+    },
+    restore = { v ->
+        if (v.isEmpty()) {
+            null
+        } else {
+            Quake(
+                id = v[0] as String,
+                timeMillis = v[1] as Long,
+                magnitude = v[2] as Double?,
+                depthKm = v[3] as Double?,
+                latitude = v[4] as Double,
+                longitude = v[5] as Double,
+                place = v[6] as String,
+                source = v[7] as String,
+                url = v[8] as String?,
+            )
+        }
+    },
+)

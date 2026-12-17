@@ -1,0 +1,156 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "QUAKE_ALERT_TITLE": {
+      "comment": "Quake-alert push text: the server sends this key (FcmAlertSender apns block) and iOS fills in the magnitude / the feed's place. Keep in step with the Android strings alert_notif_* and whatnow_aftershock.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earthquake · M%@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sismo · M%@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gempa · M%@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terremoto · M%@"
+          }
+        }
+      }
+    },
+    "QUAKE_ALERT_TITLE_UPDATE": {
+      "comment": "Quake-alert push text: the server sends this key (FcmAlertSender apns block) and iOS fills in the magnitude / the feed's place. Keep in step with the Android strings alert_notif_* and whatnow_aftershock.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earthquake updated · M%@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sismo actualizado · M%@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gempa diperbarui · M%@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terremoto aggiornato · M%@"
+          }
+        }
+      }
+    },
+    "QUAKE_ALERT_TITLE_TEST": {
+      "comment": "Quake-alert push text: the server sends this key (FcmAlertSender apns block) and iOS fills in the magnitude / the feed's place. Keep in step with the Android strings alert_notif_* and whatnow_aftershock.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TEST · Earthquake · M%@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PRUEBA · Sismo · M%@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UJI COBA · Gempa · M%@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PROVA · Terremoto · M%@"
+          }
+        }
+      }
+    },
+    "QUAKE_ALERT_BODY": {
+      "comment": "Quake-alert push body (FcmAlertSender.apnsAlert). %@ = the quake feed's place. Mirrors the Android alert_notif_body tap cue + the whatnow_aftershock action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@\nTap to see what to do now.\nIf it shakes again: drop, cover and hold on."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@\nToca para ver qué hacer ahora.\nSi vuelve a temblar: agáchate, cúbrete y sujétate."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@\nKetuk untuk melihat apa yang harus dilakukan.\nJika berguncang lagi: merunduk, berlindung, dan berpegangan."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@\nTocca per vedere cosa fare ora.\nSe trema di nuovo: abbassati, copriti e reggiti."
+          }
+        }
+      }
+    },
+    "QUAKE_ALERT_BODY_NO_PLACE": {
+      "comment": "Quake-alert push body (FcmAlertSender.apnsAlert). %@ = the quake feed's place. Mirrors the Android alert_notif_body tap cue + the whatnow_aftershock action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to see what to do now.\nIf it shakes again: drop, cover and hold on."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca para ver qué hacer ahora.\nSi vuelve a temblar: agáchate, cúbrete y sujétate."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ketuk untuk melihat apa yang harus dilakukan.\nJika berguncang lagi: merunduk, berlindung, dan berpegangan."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocca per vedere cosa fare ora.\nSe trema di nuovo: abbassati, copriti e reggiti."
+          }
+        }
+      }
+    }
+  }
+}

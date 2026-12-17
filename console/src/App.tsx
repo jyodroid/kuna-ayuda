@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { admins, audit, auth, board, search, session, shelters, sos } from "./api";
+import { admins, alerts, ApiError, audit, auth, board, search, session, shelters, sos } from "./api";
 import type { Admin, AuditEntry, BoardPost, ModeratorActivity, SearchReport, Shelter, Sos } from "./api";
 
-type Tab = "audit" | "moderators" | "moderation" | "password";
+type Tab = "audit" | "moderators" | "moderation" | "alerts" | "password";
 
 export function App() {
   const [loggedIn, setLoggedIn] = useState(!!session.token());
@@ -72,6 +72,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
         { id: "audit", label: "Auditoría" },
         { id: "moderators", label: "Moderadores" },
         { id: "moderation", label: "Moderación" },
+        { id: "alerts", label: "Alertas" },
         { id: "password", label: "Mi contraseña" },
       ]
     : [{ id: "password", label: "Mi contraseña" }];
@@ -89,10 +90,11 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
         </div>
       </header>
       <nav className="bg-white border-b">
-        <div className="max-w-6xl mx-auto px-4 flex gap-1">
+        <div className="max-w-6xl mx-auto px-4 flex gap-1 overflow-x-auto">
           {tabs.map((t) => (
             <button key={t.id} onClick={() => setTab(t.id)}
-              className={`px-4 py-3 text-sm font-medium border-b-2 ${tab === t.id ? "border-primary text-primary" : "border-transparent text-neutral-600"}`}>
+              aria-current={tab === t.id ? "page" : undefined}
+              className={`px-4 py-3 text-sm font-medium border-b-2 whitespace-nowrap ${tab === t.id ? "border-primary text-primary" : "border-transparent text-neutral-600"}`}>
               {t.label}
             </button>
           ))}
@@ -102,6 +104,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
         {tab === "audit" && <AuditPanel />}
         {tab === "moderators" && <ModeratorsPanel />}
         {tab === "moderation" && <ModerationPanel />}
+        {tab === "alerts" && <AlertsPanel />}
         {tab === "password" && (
           <div className="space-y-6">
             <PasswordPanel />
@@ -186,7 +189,14 @@ const ACTIONS = [
   "", "SHELTER_CREATE", "SHELTER_UPDATE", "SHELTER_DELETE", "BOARD_APPROVE", "BOARD_REJECT",
   "SOS_HANDLE", "SOS_REOPEN", "SOS_DELETE", "SEARCH_DELETE", "ADMIN_CREATE", "ADMIN_DELETE",
   "ADMIN_DISABLE", "ADMIN_ENABLE", "PASSWORD_CHANGE", "PASSWORD_RESET", "LOGIN_SUCCESS", "LOGIN_FAILURE", "REVERT",
+  "ALERT_TEST",
 ];
+
+// Mirrors the server's AuditAction.REVERTIBLE: only these can be reverted, so only these offer "Revertir".
+const REVERTIBLE = new Set([
+  "SHELTER_CREATE", "SHELTER_UPDATE", "SHELTER_DELETE", "BOARD_APPROVE", "BOARD_REJECT",
+  "SOS_HANDLE", "SOS_REOPEN", "SOS_DELETE", "SEARCH_DELETE",
+]);
 
 function AuditPanel() {
   const [actor, setActor] = useState("");
@@ -238,7 +248,7 @@ function AuditPanel() {
                   {(e.beforeJson || e.afterJson) && (
                     <button className="text-primary underline mr-3" onClick={() => setDetail(e)}>Ver</button>
                   )}
-                  {!e.revertedAt && (
+                  {!e.revertedAt && REVERTIBLE.has(e.action) && (
                     <button className="text-danger underline" onClick={() => revert(e)}>Revertir</button>
                   )}
                 </td>
@@ -531,6 +541,75 @@ function SosMod({ country }: { country: string }) {
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+// ---- quake alerts -----------------------------------------------------------------------------
+
+/** Mirrors the server's 30 s throttle on test alerts (QuakeAlertTester.MIN_INTERVAL_MS). */
+const TEST_COOLDOWN_S = 30;
+
+/** What each answer of POST /api/alerts/test means, in plain words. */
+function testAlertError(e: unknown): string {
+  const status = e instanceof ApiError ? e.status : 0;
+  switch (status) {
+    case 429: return "Ya se envió una prueba hace menos de 30 segundos. Espera un momento.";
+    case 503: return "El push no está configurado en este servidor: falta FCM_SERVICE_ACCOUNT.";
+    case 502: return "Firebase rechazó la prueba (clave de servicio, permisos o restricciones de la API). El registro del servidor dice el código.";
+    case 403: return "Solo el superadministrador puede enviar pruebas.";
+    default: return e instanceof Error ? e.message : "No se pudo enviar la prueba.";
+  }
+}
+
+function AlertsPanel() {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
+  const blocked = busy || cooldown > 0;
+
+  const send = async () => {
+    if (blocked) return;
+    setMsg(""); setErr(""); setBusy(true);
+    try {
+      await alerts.sendTest();
+      setMsg("Prueba enviada. Debe llegar en segundos como «PRUEBA» a los teléfonos con una versión de desarrollo y las alertas activadas.");
+      setCooldown(TEST_COOLDOWN_S);
+    } catch (e) {
+      setErr(testAlertError(e));
+      // The server starts its 30 s wait on any attempt it passed to Firebase, refused (502) included.
+      if (e instanceof ApiError && (e.status === 429 || e.status === 502)) setCooldown(TEST_COOLDOWN_S);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="max-w-lg bg-white rounded-lg shadow p-6 space-y-3">
+      <h2 className="font-semibold">Alertas de sismo · prueba</h2>
+      <p className="text-sm text-neutral-600">
+        Envía una alerta de prueba (un sismo ficticio M5.0 marcado «PRUEBA») al tema <code>quake_test</code>.
+        Solo la reciben las versiones de desarrollo de la app con las alertas activadas: ningún usuario real.
+        Funciona aunque el envío real de alertas esté desactivado (modo simulacro), y queda registrada en la
+        auditoría.
+      </p>
+      <div aria-live="polite">
+        {msg && <p className="text-sm text-primary bg-primary-muted rounded p-2">{msg}</p>}
+        {err && <p className="text-sm text-danger bg-danger-muted rounded p-2">{err}</p>}
+      </div>
+      {/* aria-disabled, not disabled: a disabled button loses keyboard focus (WCAG 2.4.3). */}
+      <button className={`btn-primary w-full ${blocked ? "opacity-60 cursor-not-allowed" : ""}`}
+        onClick={send} aria-disabled={blocked}>
+        {busy ? "Enviando…" : cooldown > 0 ? `Enviar otra en ${cooldown} s` : "Enviar alerta de prueba"}
+      </button>
     </div>
   );
 }

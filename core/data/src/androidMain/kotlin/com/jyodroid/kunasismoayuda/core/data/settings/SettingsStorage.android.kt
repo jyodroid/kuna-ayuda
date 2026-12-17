@@ -12,3 +12,5 @@ internal actual fun settingsFilePath(): Path? =
     AndroidOutboxContext.appContext?.filesDir?.resolve(SETTINGS_FILE_NAME)?.absolutePath?.toPath()
 
 private const val SETTINGS_FILE_NAME = "country_settings.json"
+
+internal actual fun deviceOnlySettingsDir(): Path? = settingsFilePath()?.parent

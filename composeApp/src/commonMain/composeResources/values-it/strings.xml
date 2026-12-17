@@ -16,7 +16,7 @@
     <string name="country_beta">In prova</string>
     <string name="country_beta_picker_hint">«In prova»: in quel Paese non ci sono ancora moderatori locali. Terremoti, incendi e punti di aiuto ufficiali funzionano allo stesso modo.</string>
     <string name="community_beta_notice">Paese in prova: non ci sono ancora moderatori locali, quindi la rimozione di contenuti falsi o offensivi può richiedere più tempo.</string>
-    <string name="classify_beta_notice">Paese in prova: non ci sono ancora moderatori locali, quindi l\'approvazione del tuo annuncio può richiedere più tempo.</string>
+    <string name="classify_beta_notice">Paese in prova: non ci sono ancora moderatori locali, quindi l'approvazione del tuo annuncio può richiedere più tempo.</string>
     <string name="country_colombia">Colombia</string>
     <string name="country_indonesia">Indonesia</string>
     <string name="country_spain">Spagna</string>
@@ -47,7 +47,7 @@
     <string name="fire_frp">Potenza radiativa: %1$s MW</string>
     <string name="fire_confidence">Affidabilità: %1$s</string>
     <string name="fire_detected">Rilevato %1$s</string>
-    <string name="fire_affected_title">Luoghi vicini all\'incendio</string>
+    <string name="fire_affected_title">Luoghi vicini all'incendio</string>
     <string name="fire_source_note">Dati da FIRMS (NASA) e GDACS. Verifica con le autorità locali.</string>
     <string name="aftershocks_title">Scosse di assestamento ed eventi vicini</string>
     <string name="aftershocks_empty">Nessuna scossa di assestamento registrata.</string>
@@ -66,7 +66,7 @@
     <string name="severity_unknown">magnitudo sconosciuta</string>
     <string name="affected_regions">Regioni colpite</string>
     <string name="detail_title">Dettaglio del terremoto</string>
-    <string name="map_placeholder">La mappa interattiva (MapLibre) arriverà presto. Per ora consulta l\'elenco prioritario.</string>
+    <string name="map_placeholder">La mappa interattiva (MapLibre) arriverà presto. Per ora consulta l'elenco prioritario.</string>
     <string name="unknown_place">Località sconosciuta</string>
     <string name="fire_place_near">Vicino a %1$s</string>
     <string name="fire_place_km">%1$s km da %2$s</string>
@@ -91,7 +91,7 @@
     <string name="sos_field_message">Cosa sta succedendo? (facoltativo)</string>
     <string name="sos_field_phone">Telefono di contatto (facoltativo)</string>
     <string name="sos_locating">Rilevamento posizione…</string>
-    <string name="sos_sending">Invio dell\'allerta…</string>
+    <string name="sos_sending">Invio dell'allerta…</string>
     <string name="sos_sent">La tua allerta è stata inviata. Mantieni la calma e, se puoi, chiama %1$s.</string>
     <string name="sos_queued">Offline: la tua allerta è stata salvata e verrà inviata automaticamente quando avrai segnale. Se puoi, chiama %1$s.</string>
     <string name="sos_safe_sent">Abbiamo registrato che stai bene.</string>
@@ -127,7 +127,7 @@
     <string name="sos_resp_action_restore">Ripristina</string>
     <string name="sos_resp_action_delete">Elimina</string>
     <string name="sos_resp_delete_confirm_title">Eliminare la segnalazione?</string>
-    <string name="sos_resp_delete_confirm_msg">L\'operazione è definitiva e non può essere annullata.</string>
+    <string name="sos_resp_delete_confirm_msg">L'operazione è definitiva e non può essere annullata.</string>
     <string name="sos_resp_handled_by">Gestita da %1$s</string>
     <string name="sos_resp_stat_sos_pending">SOS in attesa</string>
     <string name="sos_resp_stat_attended">Gestite</string>
@@ -166,9 +166,9 @@
     <string name="search_subject_person">Persona</string>
     <string name="search_status_lost">Smarrito</string>
     <string name="search_status_found">Ritrovato</string>
-    <string name="search_last_seen">Visto l\'ultima volta: %1$s</string>
+    <string name="search_last_seen">Visto l'ultima volta: %1$s</string>
     <string name="search_field_title">Nome (animale o persona)</string>
-    <string name="search_field_last_seen">Dove è stato visto l\'ultima volta</string>
+    <string name="search_field_last_seen">Dove è stato visto l'ultima volta</string>
     <string name="search_field_description">Descrizione (razza, caratteristiche, abbigliamento…)</string>
     <string name="search_field_notes">Note aggiuntive</string>
     <string name="search_photo_gallery">Scegli foto</string>
@@ -195,7 +195,7 @@
     <string name="board_preview_confirm">Invia per la revisione</string>
     <string name="board_preview_edit">Modifica</string>
     <string name="board_preview_sending">Invio…</string>
-    <string name="board_paste_ai_note">L\'IA lo struttura e un moderatore lo verifica prima della pubblicazione (anti-frode).</string>
+    <string name="board_paste_ai_note">L'IA lo struttura e un moderatore lo verifica prima della pubblicazione (anti-frode).</string>
     <string name="board_paste_sending">Analisi in corso…</string>
     <string name="board_paste_sent">Inviato. Un moderatore lo verificherà prima della pubblicazione.</string>
     <string name="board_paste_error">Elaborazione non riuscita. Riprova più tardi.</string>
@@ -207,7 +207,7 @@
     <string name="board_field_phone">Telefono di contatto (facoltativo)</string>
     <string name="board_field_email">Email (facoltativo)</string>
     <string name="board_field_name">Nome (facoltativo)</string>
-    <string name="board_contact_disclaimer">Qualsiasi contatto che aggiungi è pubblico per chiunque usi l\'app. È facoltativo: aggiungilo solo se sei d\'accordo a condividerlo. Viene eliminato quando un moderatore chiude l\'annuncio.</string>
+    <string name="board_contact_disclaimer">Qualsiasi contatto che aggiungi è pubblico per chiunque usi l'app. È facoltativo: aggiungilo solo se sei d'accordo a condividerlo. Viene eliminato quando un moderatore chiude l'annuncio.</string>
     <string name="expiry_notice_30d">Questo annuncio viene archiviato automaticamente dopo 30 giorni. Se hai ancora bisogno di aiuto, pubblicalo di nuovo.</string>
     <string name="board_email">Email</string>
     <string name="board_resolve">Segna come risolto</string>
@@ -220,7 +220,7 @@
     <!-- Moderation (moderators only) -->
     <string name="mod_entry">Moderazione</string>
     <string name="mod_login_title">Accesso moderatori</string>
-    <string name="mod_login_intro">Solo per i moderatori del team. Tutti gli altri usano l\'app senza accedere.</string>
+    <string name="mod_login_intro">Solo per i moderatori del team. Tutti gli altri usano l'app senza accedere.</string>
     <string name="mod_email">Email</string>
     <string name="mod_password">Password</string>
     <string name="mod_login_submit">Accedi</string>
@@ -255,14 +255,14 @@
     <string name="admin_adding">Creazione…</string>
     <string name="admin_delete">Rimuovi</string>
     <string name="admin_delete_confirm_title">Rimuovere il moderatore?</string>
-    <string name="admin_delete_confirm_body">Questo revoca l\'accesso a %1$s. L\'operazione non può essere annullata.</string>
+    <string name="admin_delete_confirm_body">Questo revoca l'accesso a %1$s. L'operazione non può essere annullata.</string>
     <string name="admin_delete_confirm">Rimuovi</string>
     <string name="admin_cancel">Annulla</string>
     <string name="admin_role_admin">Moderatore</string>
     <string name="admin_role_superadmin">Super amministratore</string>
-    <string name="admin_err_email">Inserisci un\'email valida.</string>
+    <string name="admin_err_email">Inserisci un'email valida.</string>
     <string name="admin_err_password">La password deve avere almeno 8 caratteri.</string>
-    <string name="admin_err_duplicate">Esiste già un moderatore con quell\'email.</string>
+    <string name="admin_err_duplicate">Esiste già un moderatore con quell'email.</string>
     <string name="admin_err_generic">Impossibile creare il moderatore. Riprova.</string>
 
     <string name="rtype_water">Acqua</string>
@@ -401,35 +401,35 @@
     <string name="tip_before_3_title">Concorda un punto di ritrovo</string>
     <string name="tip_before_3_body">Scegli un luogo di ritrovo familiare e un contatto fuori città.</string>
 
-    <string name="tip_during_1_title">Abbassati, riparati e tieni la posizione</string>
+    <string name="tip_during_1_title">Abbassati, copriti e reggiti</string>
     <string name="tip_during_1_body">Proteggi testa e collo sotto un mobile robusto finché la scossa non finisce.</string>
     <string name="tip_during_2_title">Stai lontano dalle finestre</string>
     <string name="tip_during_2_body">Evita vetri, facciate e oggetti che cadono. Non usare gli ascensori.</string>
-    <string name="tip_during_3_title">Se sei all\'aperto o alla guida</string>
-    <string name="tip_during_3_body">Spostati in un\'area aperta lontano da cavi ed edifici; se guidi, fermati in sicurezza.</string>
+    <string name="tip_during_3_title">Se sei all'aperto o alla guida</string>
+    <string name="tip_during_3_body">Spostati in un'area aperta lontano da cavi ed edifici; se guidi, fermati in sicurezza.</string>
 
     <string name="tip_after_1_title">Controlla i feriti e aspettati scosse di assestamento</string>
     <string name="tip_after_1_body">Presta soccorso ai feriti, mantieni la calma e preparati alle scosse di assestamento.</string>
     <string name="tip_after_2_title">Chiudi il gas se senti odore di fuga</string>
-    <string name="tip_after_2_body">Chiudi il gas, non usare fiamme o interruttori e ventila l\'ambiente.</string>
+    <string name="tip_after_2_body">Chiudi il gas, non usare fiamme o interruttori e ventila l'ambiente.</string>
     <string name="tip_after_3_title">Comunica tramite SMS</string>
     <string name="tip_after_3_body">Usa gli SMS per non sovraccaricare le reti e controlla come stanno i tuoi vicini.</string>
 
     <string name="tip_mental_line_title">Linea di salute mentale: %1$s</string>
-    <string name="tip_mental_line_body">Supporto psicologico gratuito e riservato. Se c\'è pericolo di vita, chiama %1$s.</string>
+    <string name="tip_mental_line_body">Supporto psicologico gratuito e riservato. Se c'è pericolo di vita, chiama %1$s.</string>
     <string name="tip_mental_1_title">Linea di salute mentale: 192, opzione 4</string>
-    <string name="tip_mental_1_body">Supporto psicologico nazionale gratuito, 24 ore su 24. A Bogotá puoi chiamare anche la Linea 106. Se c\'è pericolo di vita, chiama 123.</string>
+    <string name="tip_mental_1_body">Supporto psicologico nazionale gratuito, 24 ore su 24. A Bogotá puoi chiamare anche la Linea 106. Se c'è pericolo di vita, chiama 123.</string>
     <string name="tip_mental_2_title">Le tue reazioni sono normali</string>
     <string name="tip_mental_2_body">Paura, insonnia, tristezza o rabbia dopo un terremoto sono reazioni comuni. Parla di come ti senti e non affrontarlo da solo.</string>
     <string name="tip_mental_3_title">Tecniche per calmarti</string>
-    <string name="tip_mental_3_body">Respira lentamente (inspira 4s, espira 6s), mantieni le routine di sonno e pasti e limita l\'esposizione a notizie e immagini del disastro.</string>
+    <string name="tip_mental_3_body">Respira lentamente (inspira 4s, espira 6s), mantieni le routine di sonno e pasti e limita l'esposizione a notizie e immagini del disastro.</string>
     <string name="tip_mental_4_title">Sostieni i bambini</string>
     <string name="tip_mental_4_body">Ascoltali, rispondi con calma e onestà, mantieni le routine e ricorda loro che sono al sicuro. Cerca aiuto professionale se il disagio persiste.</string>
     <string name="tip_mental_5_title">Contenuti di supporto (community)</string>
     <string name="tip_mental_5_body">Account Instagram informativo: @saludmental_paracolombia. È una risorsa della community, non una linea di emergenza ufficiale; in caso di crisi usa la Linea 192 (opzione 4) o 123.</string>
 
     <string name="tip_animals_1_title">Se evacui, porta con te il tuo animale</string>
-    <string name="tip_animals_1_body">Non lasciarlo mai indietro. Usa un trasportino o un guinzaglio, porta acqua, un po\' di cibo e una targhetta con il tuo numero di telefono. Tienilo vicino, con targhetta o microchip.</string>
+    <string name="tip_animals_1_body">Non lasciarlo mai indietro. Usa un trasportino o un guinzaglio, porta acqua, un po' di cibo e una targhetta con il tuo numero di telefono. Tienilo vicino, con targhetta o microchip.</string>
     <string name="tip_animals_2_title">Rifugi che ricevono aiuti</string>
     <string name="tip_animals_2_body">Diverse fondazioni colpite accettano cibo, medicine e forniture (ad es. a Pereira, Armenia, Manizales e Villa María). Verifica i canali prima di donare; molti vengono condivisi tramite Protección Animal Javeriana.</string>
     <string name="tip_animals_3_title">Assistenza veterinaria</string>
@@ -472,4 +472,56 @@
     <string name="overview_chip_fires">Incendi</string>
     <string name="overview_chip_shelters">Punti</string>
     <string name="overview_chip_board">Rete di aiuto</string>
+
+    <!-- Quake alerts (settings, notification, "what to do now") -->
+    <string name="alerts_title">Allerte terremoto</string>
+    <string name="alerts_intro">Ti avvisiamo quando un terremoto forte potrebbe essere stato avvertito nella tua zona.</string>
+    <string name="alerts_not_early">Non è un'allerta precoce: arriva qualche minuto dopo il terremoto, quando la scossa è già finita. Ti dice dov'è stato, quanto è stato forte e cosa fare ora.</string>
+    <string name="alerts_enable">Ricevi allerte terremoto</string>
+    <string name="alerts_permission_denied">Senza il permesso per le notifiche non possiamo avvisarti. Puoi concederlo nelle impostazioni del telefono.</string>
+    <string name="alerts_distance_title">Distanza massima</string>
+    <string name="alerts_distance_desc">Solo terremoti entro questa distanza dalla tua zona.</string>
+    <string name="alerts_distance_km">%1$d km</string>
+    <string name="alerts_intensity_title">Intensità minima</string>
+    <string name="alerts_intensity_desc">Quanto forte potrebbe essere stato avvertito nella tua zona.</string>
+    <string name="alerts_intensity_felt">Avvertito</string>
+    <string name="alerts_intensity_felt_desc">Avvertito da molte persone in casa.</string>
+    <string name="alerts_intensity_strong">Forte</string>
+    <string name="alerts_intensity_strong_desc">Avvertito da tutti; cadono oggetti.</string>
+    <string name="alerts_intensity_very_strong">Molto forte</string>
+    <string name="alerts_intensity_very_strong_desc">Difficile stare in piedi; possibili danni.</string>
+    <string name="alerts_felt_warning">Riceverai più allerte, anche per terremoti leggeri.</string>
+    <string name="alerts_recommended">Consigliato</string>
+    <string name="alerts_reset">Ripristina le impostazioni consigliate</string>
+    <string name="alerts_location_title">La tua zona</string>
+    <string name="alerts_location_desc">Usiamo una zona approssimativa di circa 50 km. La tua posizione esatta non lascia mai il telefono.</string>
+    <string name="alerts_location_device">Usa la mia posizione</string>
+    <string name="alerts_location_city">Scegli una città</string>
+    <string name="alerts_location_none">Non abbiamo ancora la tua zona. Usa la tua posizione o scegli una città.</string>
+    <string name="alerts_location_current">Allerte per la tua posizione attuale</string>
+    <string name="alerts_location_for_city">Allerte per %1$s</string>
+    <string name="alerts_location_unavailable">Non siamo riusciti a ottenere la tua posizione. Scegli una città.</string>
+    <string name="alerts_status_active">Allerte attive</string>
+    <string name="alerts_status_error">Non siamo riusciti ad attivare le allerte. Controlla la connessione; riproveremo quando apri l'app.</string>
+    <string name="alerts_unsupported">Le allerte terremoto non sono ancora disponibili su questo dispositivo.</string>
+    <string name="alerts_android_tip">Android ha anche le allerte terremoto di sistema, che possono avvisare qualche secondo prima. Attivale in Impostazioni › Sicurezza ed emergenza › Allerte terremoto, se disponibili nel tuo paese.</string>
+    <string name="alerts_guide_entry_desc">Scegli quando essere avvisato di un terremoto forte.</string>
+    <string name="alerts_syncing">Aggiornamento delle allerte…</string>
+    <string name="alerts_open_settings">Apri impostazioni</string>
+    <string name="alerts_turn_off">Disattiva le allerte</string>
+    <string name="alerts_guide_entry_paused">Allerte in pausa: manca il permesso per le notifiche.</string>
+    <string name="alerts_country">Paese delle allerte: %1$s</string>
+    <string name="alerts_not_available">Le allerte terremoto non sono ancora disponibili in %1$s. Per ora solo in Colombia.</string>
+    <string name="alert_channel_name">Allerte terremoto</string>
+    <string name="alert_channel_desc">Terremoti forti che potrebbero essere stati avvertiti nella tua zona.</string>
+    <string name="alert_notif_title">Terremoto · M%1$s</string>
+    <string name="alert_notif_test">PROVA</string>
+    <string name="alert_notif_title_update">Terremoto aggiornato · M%1$s</string>
+    <string name="alert_notif_body">A circa %1$d km dalla tua zona, vicino a %2$s. Tocca per vedere cosa fare ora.</string>
+    <string name="whatnow_title">Cosa fare ora</string>
+    <string name="whatnow_aftershock">Possono esserci scosse di assestamento. Se trema di nuovo: abbassati, copriti e reggiti.</string>
+    <string name="whatnow_check">Controlla che tu e chi ti sta intorno stiate bene. Se senti odore di gas, non accendere luci né fiamme: esci e avvisa.</string>
+    <string name="whatnow_safe">Sono al sicuro</string>
+    <string name="whatnow_help">Punti di aiuto vicini</string>
+    <string name="whatnow_tips">Cosa fare dopo un terremoto</string>
 </resources>

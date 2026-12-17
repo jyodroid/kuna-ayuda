@@ -20,6 +20,11 @@ import com.jyodroid.kunasismoayuda.ui.shelters.ShelterAdminViewModel
 import com.jyodroid.kunasismoayuda.ui.shelters.SheltersViewModel
 import com.jyodroid.kunasismoayuda.ui.sos.SosResponderViewModel
 import com.jyodroid.kunasismoayuda.ui.sos.SosViewModel
+import com.jyodroid.kunasismoayuda.core.data.settings.QuakeAlertInbox
+import com.jyodroid.kunasismoayuda.core.data.settings.QuakeAlertSettingsStore
+import com.jyodroid.kunasismoayuda.ui.alerts.QuakeAlertSettingsViewModel
+import com.jyodroid.kunasismoayuda.ui.alerts.QuakeAlertSubscriptions
+import com.jyodroid.kunasismoayuda.ui.platform.createPushMessaging
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
@@ -29,6 +34,11 @@ val appModule = module {
     single { createLocationProvider() }
     single { createBeaconDevice() }
     single { EmergencyBeacon(get()) }
+    // Quake alerts: device-local settings + the one FCM topic they map to.
+    single { QuakeAlertSettingsStore() }
+    single { QuakeAlertInbox() }
+    single { createPushMessaging() }
+    single { QuakeAlertSubscriptions(get(), get(), get()) }
     single { PrioritizeByRegionUseCase() }
     single { IdentifyAftershocksUseCase() }
     single { GetQuakesUseCase(get(), get()) }
@@ -45,4 +55,5 @@ val appModule = module {
     viewModelOf(::AdminViewModel)
     viewModelOf(::ModerationViewModel)
     viewModelOf(::AppSettingsViewModel)
+    viewModelOf(::QuakeAlertSettingsViewModel)
 }

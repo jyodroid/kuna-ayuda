@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "245319286337",
+    "project_id": "kuna-ayuda-a387b",
+    "storage_bucket": "kuna-ayuda-a387b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:245319286337:android:4bee78ad820d02032b50c0",
+        "android_client_info": {
+          "package_name": "com.jyodroid.kunasismoayuda"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBx_HwTpJdQTH3_psYrcZIDoPZTXW7TEhE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

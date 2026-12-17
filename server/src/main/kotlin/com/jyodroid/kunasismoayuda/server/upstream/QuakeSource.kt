@@ -30,6 +30,9 @@ object CountryBBoxes {
     val ITALY = BBox(minLat = 35.4, maxLat = 47.1, minLon = 6.6, maxLon = 18.6)
     val PERU = BBox(minLat = -18.5, maxLat = 0.0, minLon = -81.5, maxLon = -68.5)
 
+    /** The country codes that have a box of their own ([of] treats anything else as CO). */
+    val CODES = setOf("CO", "ID", "ES", "IT", "PE")
+
     fun of(code: String?): BBox = when (code?.uppercase()) {
         "ID" -> INDONESIA
         "ES" -> SPAIN

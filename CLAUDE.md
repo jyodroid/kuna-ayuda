@@ -99,7 +99,7 @@ otherwise it runs and `/api/*` return empty). Config comes from **project-scoped
   Dock-launched IDE does NOT inherit `~/.zshrc`, so any env the local `:8080` server needs (e.g. the
   FIRMS key for `/api/fires`) must be set here too, not only in the shell profile.
 - **Migration discipline:** never edit an already-applied `V*.sql` (Flyway checksum mismatch) — add a
-  new `V{n}__*.sql`. In early dev, recreating `kuna_sismo_db` is fine. (Migrations are at `V15`:
+  new `V{n}__*.sql`. In early dev, recreating `kuna_sismo_db` is fine. (Migrations are at `V24`:
   `V10__multi_country.sql` adds a `country` column to `shelters`/`resource_posts`/`sos_reports`
   (default `'CO'`, indexed); `V11__seed_id_es_points.sql` seeds real official ID/ES help points;
   `V12__search_and_photos.sql` adds `photos` (image `bytea`) + `search_reports` (Lost & Found pets +
@@ -118,7 +118,8 @@ otherwise it runs and `/api/*` return empty). Config comes from **project-scoped
   `resource_posts` **and** `classify_cache` for the classified-post **drop-off/collection points** feature.
   `V21__risk_flags.sql` adds `risk_flags` to `resource_posts`/`classify_cache`. `V22__sos_safe_name.sql`
   adds `display_name` to `sos_reports` (with a `(country,status,created_at)` index) for the public "I'm
-  safe" reassurance list.)
+  safe" reassurance list. `V23__quake_alerts.sql` adds the quake-alert decision/dedupe log; `V24` a partial
+  `(country, origin_time)` index on its sent rows for the duplicate lookup.)
 - **Flyway + fat jar (FIXED):** the shaded fat jar (`:server:shadowJar` → `java -jar`, the
   `:server:stage`/Heroku path) previously applied **0 migrations** — Flyway 11 registers its SQL
   resolvers + the config extensions that define the `V__`/`R__`/`U__` naming via
@@ -146,6 +147,122 @@ otherwise it runs and `/api/*` return empty). Config comes from **project-scoped
   wildfire events (coarser); the server runs normally either way.
 - **`FIRMS_SENSORS`** (optional): comma list of FIRMS products to query in parallel and merge; default
   `VIIRS_NOAA20_NRT,VIIRS_NOAA21_NRT` (S-NPP NRT stopped publishing 2026-11-02).
+- **Quake push alerts — phase 1 (dry run)** (`services/QuakeAlertService` + `config/QuakeAlerts.kt`, plan
+  2026-12-14). NOT early warning: public feeds publish minutes after the shaking, so this is a rapid,
+  conservative "strong quake near you" alert. Every 60 s it polls `QuakeAlertFeed`s (USGS today, with its
+  `reviewed` status; SGC + EMSC later) over the country bbox +3°, and an event alerts only if ALL gates
+  pass: fresh ≤10 min · M ≥4.5 · predicted **MMI ≥ IV within 300 km** for some cell (`QuakeIntensity` =
+  Allen, Wald & Worden 2012, hypocentral form) · confirmed (reviewed, a 2nd feed, or M ≥6) · once per
+  quake — by id, by a USGS **alias** (`properties.ids`: the reviewed solution's new id lists the automatic
+  one) or as a same-quake duplicate of an already-SENT record (`findAlertedBetween`: across sources ±2 min,
+  ±0.5 M, ±50 km; within ONE source only ≤20 s, ±0.3 M, ≤10 km, because two USGS ids are normally two
+  real quakes — a foreshock and its mainshock can be 1 min/40 km apart). A sent copy wins over the event's
+  own never-sent SKIP row; a smaller duplicate never rewrites the sent record. Re-alerts only on an
+  **upward** ≥0.5 revision (compared with a 1e-9 tolerance: 8.2−7.7 is 0.4999… in doubles) — UPDATE, sent
+  under the FIRST record's id (so it replaces that notification) with `update=1` only to topics the first
+  alert reached; topics it newly reaches get a first alert. A **downward** revision is recorded, never
+  pushed; a capped UPDATE keeps the record's ALERT/UPDATE decision. Targeting is by
+  FCM **topic per 0.5° cell + the user's device-local settings** (`QuakeAlertGrid`:
+  `quake_<CC>_<lat>_<lon>_i<4|5|6>_d<50|100|200|300>`), so the server stores no locations; the client
+  builds the SAME names. Each cell is judged at its **centre** (distance + MMI; ±~39 km for anyone in it),
+  never its nearest edge, which would over-alert by up to a whole cell (decided 2026-12-16) — except the
+  **epicentre's own cell, judged at distance 0** (an M4.8 under Cali would otherwise read "not felt"). Every evaluated
+  event ≥M4.0 goes to **`quake_alerts` (V23)** with decision + failed gates + max MMI + feed latency
+  (`first_seen_at − origin_time`) — the tuning data. Env: **`QUAKE_ALERTS_MODE`** `off|dryrun|live` (unset ⇒
+  dryrun, which never sends; anything else fails CLOSED to off), `QUAKE_ALERTS_COUNTRIES` (default `CO`;
+  only codes `CountryBBoxes.CODES` knows, others dropped with an error),
+  `QUAKE_ALERTS_FRESH_MINUTES`, `QUAKE_ALERTS_MIN_MAGNITUDE`, `QUAKE_ALERTS_SOLO_MAGNITUDE`,
+  `QUAKE_ALERTS_MAX_PER_HOUR` (circuit breaker, default 3/country/h). **Phase 2 (Android, 2026-12-15):**
+  `QUAKE_ALERTS_MODE=live` + **`FCM_SERVICE_ACCOUNT`** (the service-account JSON, secret) → `FcmAlertSender`
+  (FCM HTTP v1, self-signed RS256 JWT → OAuth token via the java-jwt already on the classpath; topics
+  combined 5 per `condition`; **data-only** high-priority messages, TTL 15 min, collapse_key = event id).
+  `live` without a valid credential **or without a database** (dedupe must survive restarts) falls back to
+  DRY_RUN with an error. One token exchange per alert; `QuakeAlertSender.send` returns a `SendResult`. A
+  send that delivered nothing (token refused, every message failed) is recorded as NOT sent (SKIP, reason
+  `send failed: …`, not counted against the cap), so the next tick retries it while it's still fresh; a
+  partial failure stays sent with a `partial send` reason. **Only one process sends:** with a DB, `AlertLeader` =
+  `infrastructure/PostgresAlertLeader` holds `pg_try_advisory_lock` on a dedicated connection (freed when
+  the dyno dies), so two dynos or a Heroku preboot overlap never both send; a follower's tick is a no-op;
+  a lock-check error fails closed. That connection has `connectTimeout`/`socketTimeout`/`tcpKeepAlive`
+  (a half-open socket would otherwise hang the poll), and a process that lost the lead and can't retake it
+  for 10 min logs an ERROR (a ghost session may hold the lock, and then nobody sends). The hourly-cap ERROR logs once per trip, and a capped event keeps
+  "hourly cap" in its reason. `POST /api/alerts/test` (**super-admin**, audited as `ALERT_TEST` only when
+  FCM accepted it; 502 when FCM refused it, 429 within 30 s of the last, 503 unconfigured) sends a "PRUEBA" alert to `quake_test`, which **only debuggable builds** subscribe to.
+  Client: `core/domain QuakeAlertSettings` (defaults off · 200 km · STRONG/MMI V; `topic()` mirrors the
+  server byte-for-byte; the area carries **its own country** `countryCode` — a chosen city's, or
+  `countryAt(lat,lon)` = nearest known city for device location — so browsing another country never moves
+  the alerts; **`ALERT_COUNTRIES` = `{CO}` mirrors the server's `QUAKE_ALERTS_COUNTRIES`** — an area
+  elsewhere gets no topic and the screen says "aún no disponibles en <país>" (`SyncResult.NOT_AVAILABLE`);
+  adding a country on the server needs an app release adding it there), `core/data QuakeAlertSettingsStore` (device-local `quake_alerts.json` + the subscribed topic,
+  unconfirmed topics, whether push was ever enabled; `update {}` is the atomic read-modify-write every
+  writer uses, so a late location fix can't undo a user's change), `core/data QuakeAlertInbox` (the alerts
+  this device received, ≤20 / 7 days: a tapped notification carries only the event id and is read back
+  from here, so another app can't open a made-up quake), `ui/alerts` (`QuakeAlertSubscriptions.sync`
+  keeps exactly one topic; the wanted topic is subscribed FIRST, then the old one dropped, then at most
+  one stale unconfirmed topic per sync (offline, each call can take its 10 s timeout → FAILED, retried
+  next sync); switching to device location keeps the previous area until a fix replaces it; opt-out
+  deletes the token AND the Firebase installation ID if push was ever enabled — last, and again on the next
+  sync while a stale topic remains — and a never-opted-in device never touches FCM;
+  `alertMatchesSettings` drops on receipt an alert of another country or beyond the chosen distance, e.g.
+  from a topic a failed unsubscribe left behind; settings screen `ROUTE_QUAKE_ALERTS` from the Guide's
+  "Alertas de sismo" row (it says "en pausa", on `tertiaryContainer` + a warning icon — red stays for SOS —
+  when notifications aren't allowed: the permission, the app's notifications, or just the alert channel
+  blocked), with "Restablecer valores recomendados", "Abrir ajustes" when permission is denied (allowing it
+  there turns alerts on, as the user asked), re-checked on resume;
+  `QuakeAlertDeepLink` → quake detail, which leads with `ui/quakes WhatToDoNowCard` for quakes < 24 h and
+  always when opened from an alert; its "Centros de ayuda cercanos" opens the location-first Map and
+  locates the user even if the Map was opened before),
+  `ui/platform PushMessaging` (expect/actual; Android = Firebase Messaging, iOS/desktop = unsupported for
+  now). Android: `KunaApp` (Application — contexts + Koin, since an FCM message can wake the process with
+  no Activity), `push/KunaMessagingService` (builds the localized notification, titled neutrally "Sismo · M5.8"
+  since the user may have chosen "Sentido"; drops it unless `alertMatchesSettings`; re-subscribes in
+  `onNewToken` on a process scope, not FCM's thread), `push/QuakeAlertNotifier` (the HIGH channel is
+  created on opt-in / first alert, not at startup; `NEW_TASK|SINGLE_TOP|CLEAR_TOP`), `MainActivity` opens a
+  tapped alert only on a fresh launch (`savedInstanceState == null`, not from Recents) and then strips the
+  id, so a rotation/theme change doesn't replay it (the inbox read runs on `KunaApp.processScope`, and a
+  malformed extras bundle just opens nothing), **Android backup excludes `quake_alerts.json` + the inbox**
+  (`res/xml/data_extraction_rules.xml` + `backup_rules.xml`: a restored phone would otherwise say "on"
+  while subscribed to nothing), `composeApp/google-services.json`,
+  manifest auto-init **off** until opt-in, no Analytics, `POST_NOTIFICATIONS` asked only when enabling.
+  **No FCM token is ever sent to the server.** **Phase 3 (iOS, 2026-12-17):** Kotlin/Native can't call the
+  Firebase iOS SDK, so `ui/platform PushMessaging.ios.kt` defines `IosPushBridge` (enable/disable/subscribe/
+  unsubscribe, each answering once through a `PushDone`), implemented in Swift by `iosApp/iosApp/PushBridge.swift`
+  (`FirebasePushBridge` + the `AppDelegate`, wired via `@UIApplicationDelegateAdaptor`). Every Firebase line
+  sits under `#if canImport(FirebaseMessaging)`, and the bridge is installed only when
+  `GoogleService-Info.plist` is in the bundle; no bridge ⇒ `isSupported = false` ⇒ the Guide row stays hidden.
+  `Info.plist`: `FirebaseMessagingAutoInitEnabled = NO` (no token before opt-in) and
+  `FirebaseAppDelegateProxyEnabled = NO` (the delegate hands Firebase the APNs token). iOS can't run app code
+  for a push in the background, so the server adds an **`apns` block** (`FcmAlertSender.apnsAlert`): a visible
+  alert with `title-loc-key`/`loc-key` + args (magnitude cut to one decimal like the app's `formatMagnitude`,
+  the feed's place; the body adds "tap to see what to do now" + the aftershock action), filled in by iOS from
+  `iosApp/iosApp/Localizable.xcstrings` (ES/EN/ID/IT, keep in step with the Android `alert_notif_*` strings),
+  `apns-expiration` = the same 15 min, `apns-collapse-id` = event id (hashed if over 64 bytes), `interruption-level: time-sensitive`, `thread-id` `quake_alerts`/`quake_test`. **Tray (`ui/alerts QuakeAlertTray`,
+2026-12-17):** real alerts and tests stack in separate groups (iOS `thread-id`; Android `setGroup` + a silent
+group summary); two quakes stay two notifications (never cleared on tap — a second strong quake must not
+hide), and each time the app comes to the front (Android `MainActivity.onStart`, iOS `didBecomeActive`)
+alert notifications delivered over 1 h ago are removed (the quake stays in the feed + inbox).
+  Android ignores that block. Consequences: `alertMatchesSettings` runs on iOS only for an alert arriving
+  with the app open (`IosPush.shouldPresent`, from `willPresent`); in the background the topic alone decides
+  (IMPROVEMENTS I13) — so a failed unsubscribe is NOT forgotten: the old topic goes to the unconfirmed set and
+  a later sync retries it (both platforms). A tap is trusted from the payload (`IosPush.onAlertTapped`; only APNs delivers to the
+  app's notification delegate, unlike an Android intent). Permission: `UNUserNotificationCenter`, answered
+  asynchronously, so `NotificationPermission.refresh` (common) is what `rememberNotificationsGranted` calls
+  on resume (the settings screen also feeds `request()`'s answer into the same state). `IosPush.onLaunch()`
+  (from `didFinishLaunching`) starts Koin before the first frame (an early token refresh would otherwise be
+  lost), primes the permission answer, runs `QuakeAlertSubscriptions.reconcileAtLaunch`, and re-registers
+  APNs only for an opted-in device. **`reconcileAtLaunch` (Android `KunaApp` too):** Firebase keeps its
+  auto-init flag in preferences a backup restores, while our state isn't restored; if Firebase is on
+  (`PushMessaging.isActive`) but we never opted in, the token + installation are deleted. `core/data deviceOnlySettingsDir()` keeps `quake_alerts.json` + the inbox out of backups
+  (iOS: Application Support/device-only, marked excluded on the folder; if that fails, in memory, never
+  Documents). Xcode setup (one-time, by hand):
+  the `firebase-ios-sdk` package (product FirebaseMessaging) + the Push Notifications and Time Sensitive
+  Notifications capabilities; the APNs `.p8` key uploaded to Firebase.
+  Tests: `QuakeIntensityTest`, `QuakeAlertGridTest`, `QuakeAlertServiceTest`, `FcmAlertSenderTest`,
+  `PostgresAlertLeaderTest`, `UsgsIdsTest`, `QuakeAlertSettingsTest`, `QuakeAlertSettingsStoreTest`,
+  `QuakeAlertInboxTest`, composeApp `QuakeAlertsTest`. The privacy policy (`landing/privacy.html`) names
+  Firebase Cloud Messaging; the public Firebase API key in `composeApp/google-services.json` is allowlisted
+  in `.gitleaks.toml` **by its exact value** (not by path, so a service-account JSON saved there is still
+  caught), and `.gitignore` ignores `*firebase-adminsdk*.json` / `*service-account*.json`.
 - **`FACT_CHECK_API_KEY`** (optional): a free Google **Fact Check Tools API** key. When set, the board
   paste-and-classify flow also searches the pasted text for matching fact-checks and attaches a
   moderator-facing note (`resource_posts.fact_check`, shown in the moderation queue) — a *signal*, never
@@ -220,8 +337,9 @@ otherwise it runs and `/api/*` return empty). Config comes from **project-scoped
   identity proof — set it in prod (to the same value baked in the client) to shut out
   scanners/bots/browser callers; real "only our app" enforcement (attestation) is deferred.
   CORS (`config/Cors.kt`) still only constrains browsers: `ALLOWED_ORIGIN` locks it in prod, else
-  `anyHost()` for dev. **Prod env checklist:** `JWT_SECRET`, `ALLOWED_ORIGIN`, strong `ADMIN_PASSWORD`,
-  and (for the app gate) `APP_CLIENT_KEY`. **Enforced by `config/SecurityPreflight.kt`**
+  `anyHost()` for dev. **Prod env checklist:** **`APP_ENV=production`** (without it the preflight below
+  only warns, so a missing `JWT_SECRET` would boot with the public dev secret), `JWT_SECRET`,
+  `ALLOWED_ORIGIN`, strong `ADMIN_PASSWORD`, and (for the app gate) `APP_CLIENT_KEY`. **Enforced by `config/SecurityPreflight.kt`**
   (`configureSecurityPreflight()`, runs **first** in `module()`): in production (`APP_ENV`/`KTOR_ENV` =
   `production`|`prod`) a missing/default `JWT_SECRET` — the one catastrophic gap, since it makes
   ADMIN/SUPERADMIN JWTs forgeable — **aborts boot** (`IllegalStateException`, exit 1); softer gaps
@@ -253,7 +371,7 @@ defects go to `IMPROVEMENTS.md`), `/revisar-dependencias` (read-only dependency 
 ### Module graph
 - `:server` — Ktor (Netty) server, plain `kotlin("jvm")`. **Self-contained**: owns its own DTOs and
   does not depend on the KMP `core:*` modules. Layered like herrajes-el-paisa: `config/`, `di/`
-  (Koin), `serializer/`, `error/` (StatusPages), `routes/` (+ `dto/`), `upstream/` (SGC/USGS clients),
+  (Koin), `serializer/`, `error/` (StatusPages — an unexpected exception answers a generic "Unexpected error" 500 and its real message goes to the log only; an unreadable body is a 400 "Malformed request"), `routes/` (+ `dto/`), `upstream/` (SGC/USGS clients),
   `services/`, `domain/` + `infrastructure/` (Exposed tables/repos). DB (Exposed + Postgres + Flyway)
   activates only when `DATABASE_URL`/`DB_PASSWORD` is set; without it the server still runs and
   `/api/shelters` returns an empty list (`DatabaseFactory.initialized` gates the repo).

@@ -1,3 +1,6 @@
 <resources>
     <string name="app_name">Kuna Ayuda</string>
+    <!-- Notification channel id for quake alerts (an id, not shown to users; the localized channel name
+         comes from Compose Resources when the channel is created). -->
+    <string name="quake_alert_channel_id" translatable="false">quake_alerts</string>
 </resources>

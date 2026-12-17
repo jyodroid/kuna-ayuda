@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: same exclusions as data_extraction_rules.xml (see there why). -->
+<full-backup-content>
+    <exclude domain="file" path="quake_alerts.json" />
+    <exclude domain="file" path="quake_alert_inbox.json" />
+</full-backup-content>

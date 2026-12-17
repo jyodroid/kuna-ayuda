@@ -7,6 +7,7 @@ import com.jyodroid.kunasismoayuda.server.services.AdminService
 import com.jyodroid.kunasismoayuda.server.services.AuditService
 import com.jyodroid.kunasismoayuda.server.services.AuthService
 import com.jyodroid.kunasismoayuda.server.services.FireService
+import com.jyodroid.kunasismoayuda.server.services.QuakeAlertTester
 import com.jyodroid.kunasismoayuda.server.services.QuakeService
 import com.jyodroid.kunasismoayuda.server.services.ResourceBoardService
 import com.jyodroid.kunasismoayuda.server.services.SearchService
@@ -32,6 +33,7 @@ fun Application.configureRouting() {
     val photoRepo by inject<PhotoRepository>()
     val disasterRepo by inject<DisasterRepository>()
     val reportRepo by inject<ReportRepository>()
+    val alertTester by inject<QuakeAlertTester>()
 
     routing {
         versionRoutes()
@@ -47,6 +49,7 @@ fun Application.configureRouting() {
         sosRoutes(sosService, auditService)
         disasterRoutes(disasterRepo, reportRepo)
         guideRoutes()
+        quakeAlertRoutes(alertTester, auditService)
 
         // Super-admin oversight console (React build copied into resources/console by :server:buildConsole).
         // Registered before the "/" catch-all; non-/api so it's never gated. default() serves the SPA shell.

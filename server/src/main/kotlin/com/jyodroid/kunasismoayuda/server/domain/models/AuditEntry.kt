@@ -25,6 +25,7 @@ object AuditAction {
     const val LOGIN_SUCCESS = "LOGIN_SUCCESS"
     const val LOGIN_FAILURE = "LOGIN_FAILURE"
     const val REVERT = "REVERT"
+    const val ALERT_TEST = "ALERT_TEST" // super-admin test quake alert (POST /api/alerts/test)
 
     /** Content actions that [com.jyodroid.kunasismoayuda.server.services.AuditService] can undo. */
     val REVERTIBLE = setOf(
@@ -43,6 +44,7 @@ object AuditEntity {
     const val SEARCH = "SEARCH"
     const val ADMIN = "ADMIN"
     const val SESSION = "SESSION"
+    const val ALERT = "ALERT"
 }
 
 /** A recorded moderator action. Snapshots are opaque JSON captured before/after the change. */

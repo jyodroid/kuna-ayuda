@@ -12,3 +12,12 @@ import okio.Path
 internal expect fun settingsFileSystem(): FileSystem?
 
 internal expect fun settingsFilePath(): Path?
+
+/**
+ * Where state that must NOT come back from a backup lives: the quake-alert settings + subscribed topic and
+ * the alert inbox. A restored phone has no FCM subscription, so restoring "alerts on, subscribed to X"
+ * would show alerts as working while nothing arrives. Android excludes these files by name in its backup
+ * rules (`res/xml/data_extraction_rules.xml`), so there this is the settings directory; iOS uses its own
+ * folder marked excluded from iCloud/device backup.
+ */
+internal expect fun deviceOnlySettingsDir(): Path?

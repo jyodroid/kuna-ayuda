@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A44102F130D46093008D0EB9 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = A44102F030D46093008D0EB9 /* FirebaseMessaging */; };
 		A44B6C70302F37E900C1B36C /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = A44B6C6F302F37E900C1B36C /* MapLibre */; };
 /* End PBXBuildFile section */
 
@@ -45,6 +46,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A44102F130D46093008D0EB9 /* FirebaseMessaging in Frameworks */,
 				A44B6C70302F37E900C1B36C /* MapLibre in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -91,6 +93,7 @@
 			name = iosApp;
 			packageProductDependencies = (
 				A44B6C6F302F37E900C1B36C /* MapLibre */,
+				A44102F030D46093008D0EB9 /* FirebaseMessaging */,
 			);
 			productName = iosApp;
 			productReference = D524AF986B87F3530640A487 /* KunaSismoAyuda.app */;
@@ -117,12 +120,16 @@
 			knownRegions = (
 				en,
 				Base,
+				es,
+				id,
+				it,
 			);
 			mainGroup = 2093E943B229D4A33EE3DAAA;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A44B6C6D302F376F00C1B36C /* XCRemoteSwiftPackageReference "KMP-NativeCoroutines" */,
 				A44B6C6E302F37E900C1B36C /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */,
+				A44102EF30D46093008D0EB9 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 64DCD0FC33F3240358750736 /* Products */;
@@ -185,6 +192,7 @@
 				ARCHS = arm64;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = iosApp/iosApp.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
@@ -279,6 +287,7 @@
 				ARCHS = arm64;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = iosApp/iosApp.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
@@ -384,6 +393,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		A44102EF30D46093008D0EB9 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.3.0;
+			};
+		};
 		A44B6C6D302F376F00C1B36C /* XCRemoteSwiftPackageReference "KMP-NativeCoroutines" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/rickclephas/KMP-NativeCoroutines.git";
@@ -403,6 +420,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		A44102F030D46093008D0EB9 /* FirebaseMessaging */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A44102EF30D46093008D0EB9 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseMessaging;
+		};
 		A44B6C6F302F37E900C1B36C /* MapLibre */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A44B6C6E302F37E900C1B36C /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */;

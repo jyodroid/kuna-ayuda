@@ -24,7 +24,8 @@ fun Application.configureErrorHandling() {
                     // no stack — they aren't server faults even when the status is 5xx.
                     appEx.expected -> logger.warn("Handled ${appEx.code}: ${appEx.message}")
                     appEx.status.value in 400..499 -> logger.warn("Handled ${appEx.code}: ${appEx.message}", cause)
-                    else -> logger.error("Unhandled ${appEx.code}: ${appEx.message}", cause)
+                    // The real message goes to the log only (toAppException hides it from the caller).
+                    else -> logger.error("Unhandled ${appEx.code}: ${cause.message ?: appEx.message}", cause)
                 }
                 call.response.headers.append("X-Trace-Id", traceId)
                 call.respond(

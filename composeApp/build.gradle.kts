@@ -5,6 +5,8 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.convention.cmp.application)
     alias(libs.plugins.compose.hot.reload)
+    // Reads composeApp/google-services.json (Firebase project kuna-ayuda) for FCM quake alerts.
+    alias(libs.plugins.google.services)
 }
 
 kotlin {
@@ -16,6 +18,9 @@ kotlin {
             implementation(compose.preview)
             implementation(libs.androidx.activity.compose)
             implementation(libs.koin.android)
+            // Quake push alerts (FCM topics only: no token is ever sent to our server). No Analytics.
+            implementation(project.dependencies.platform(libs.firebase.bom))
+            implementation(libs.firebase.messaging)
         }
         commonMain.dependencies {
             implementation(projects.core.domain)
@@ -50,6 +55,7 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
         }
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)

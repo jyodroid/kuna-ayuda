@@ -6,6 +6,7 @@ import com.jyodroid.kunasismoayuda.server.config.FlywayInitializer
 import com.jyodroid.kunasismoayuda.server.config.seedAdminUser
 import com.jyodroid.kunasismoayuda.server.config.startDisasterIngestion
 import com.jyodroid.kunasismoayuda.server.config.startExpirySweep
+import com.jyodroid.kunasismoayuda.server.config.startQuakeAlerts
 import com.jyodroid.kunasismoayuda.server.config.configureAppGate
 import com.jyodroid.kunasismoayuda.server.config.configureCors
 import com.jyodroid.kunasismoayuda.server.config.configureLogging
@@ -68,4 +69,6 @@ fun Application.module() {
     } else {
         environment.log.info("No DATABASE_URL/DB_PASSWORD configured — running without a database (M1 mode).")
     }
+    // Quake alert poll (after DB init so its decision log persists). DRY_RUN by default; LIVE sends via FCM.
+    startQuakeAlerts()
 }
